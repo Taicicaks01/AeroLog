@@ -1,0 +1,73 @@
+{
+  "name": "aerolog",
+  "productName": "AeroLog",
+  "version": "0.3.1",
+  "description": "AeroLog — Flight Log Analyzer untuk log ArduPilot DataFlash (.BIN)",
+  "author": "Wayan",
+  "license": "MIT",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node scripts/copy-cesium.mjs",
+    "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "dev:web": "vite",
+    "build:web": "vite build",
+    "start": "npm run build:web && electron .",
+    "dist": "npm run build:web && electron-builder --win nsis portable --x64",
+    "test:analysis": "node scripts/test-analysis.mjs",
+    "validate": "node scripts/validate/run-all.mjs"
+  },
+  "build": {
+    "appId": "id.ac.undiksha.aerolog",
+    "productName": "AeroLog",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "build/icon-256.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "AeroLog-Setup-${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "AeroLog"
+    },
+    "portable": {
+      "artifactName": "AeroLog-Portable-${version}.exe"
+    },
+    "afterPack": "scripts/after-pack.mjs",
+    "linux": {
+      "icon": "build/icon-512.png"
+    }
+  },
+  "dependencies": {
+    "cesium": "^1.121.0",
+    "leaflet": "^1.9.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "uplot": "^1.6.31"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3",
+    "vite": "^5.4.11",
+    "wait-on": "^8.0.1"
+  }
+}
