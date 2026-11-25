@@ -66,8 +66,8 @@ export default function SummaryTab({ log, logs, onRemove, onActivate }) {
 
   return (
     <div className="pane" style={{ height: '100%' }}>
-      <div className="row" style={{ marginBottom: 10 }}><h3 style={{ margin: 0 }}>Flight summary</h3><div className="spacer" /><button className="btn" onClick={exportCsv}>Export CSV</button></div>
-      <div className="card" style={{ borderColor: nFail ? 'var(--bad)' : nWarn ? 'var(--warn)' : 'var(--good)' }}>
+      <div className="row" style={{ marginBottom: 10 }}><h3 style={{ margin: 0 }}>Flight summary</h3><div className="spacer" /><button className="btn" data-tour="sum-export" onClick={exportCsv}>Export CSV</button></div>
+      <div className="card" data-tour="sum-ready" style={{ borderColor: nFail ? 'var(--bad)' : nWarn ? 'var(--warn)' : 'var(--good)' }}>
         <div className="card-head">
           <h3>Kesiapan data untuk analisis kendali roll/pitch</h3>
           <span className={`pill ${nFail ? 'bad' : nWarn ? 'neutral' : 'good'}`}>{nFail ? `${nFail} masalah` : nWarn ? `${nWarn} catatan` : 'Siap dianalisis'}</span>
@@ -79,11 +79,11 @@ export default function SummaryTab({ log, logs, onRemove, onActivate }) {
         ))}</tbody></table>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(380px,1.2fr) 1fr', gap: 12 }}>
-        <div className="card" style={{ padding: 0 }}>
+        <div className="card" style={{ padding: 0 }} data-tour="sum-stats">
           <table className="tbl"><tbody>{rows.map(([k, v]) => <tr key={k}><td style={{ color: 'var(--muted)' }}>{k}</td><td><b>{v}</b></td></tr>)}</tbody></table>
         </div>
         <div>
-          <div className="card">
+          <div className="card" data-tour="sum-modes">
             <div className="card-head"><h3>Waktu per flight mode</h3></div>
             <table className="tbl"><tbody>{Object.entries(modeTime).map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{fmt(v, 1)} s</td><td className="num">{fmt((v / log.duration) * 100, 1)}%</td></tr>)}</tbody></table>
           </div>
@@ -105,7 +105,7 @@ export default function SummaryTab({ log, logs, onRemove, onActivate }) {
               </tbody></table>
             </div>
           )}
-          <div className="card">
+          <div className="card" data-tour="sum-logs">
             <div className="card-head"><h3>Log yang dimuat ({logs.length})</h3></div>
             <table className="tbl"><tbody>{logs.map((l) => (
               <tr key={l.id}><td>{l.name}</td><td className="num">{fmtTime(l.duration)}</td>

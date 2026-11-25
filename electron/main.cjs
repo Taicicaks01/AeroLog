@@ -51,7 +51,11 @@ app.whenReady().then(() => {
       { label: 'Tambah Log untuk Perbandingan…', accelerator: 'CmdOrCtrl+Shift+O', click: () => win.webContents.send('menu', 'add') },
       { type: 'separator' }, { role: 'quit', label: 'Keluar' } ] },
     { label: 'View', submenu: [ { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' } ] },
-    { label: 'Help', submenu: [ { label: 'Format log ArduPilot', click: () => shell.openExternal('https://ardupilot.org/plane/docs/logmessages.html') } ] },
+    { label: 'Help', submenu: [
+      { label: 'Tampilkan tour lagi', click: () => win.webContents.send('menu', 'tour') },
+      { label: 'Pengaturan…', accelerator: 'CmdOrCtrl+,', click: () => win.webContents.send('menu', 'settings') },
+      { type: 'separator' },
+      { label: 'Format log ArduPilot', click: () => shell.openExternal('https://ardupilot.org/plane/docs/logmessages.html') } ] },
   ]);
   Menu.setApplicationMenu(menu);
   createWindow();

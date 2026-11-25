@@ -116,7 +116,7 @@ export default function StepTab({ log, logs }) {
   return (
     <div className="page three">
       <div className="pane bordered">
-        <div className="field">Sumbu (axis)
+        <div className="field" data-tour="step-axis">Sumbu (axis)
           <select value={axis} onChange={(e) => { setAxis(e.target.value); setWin(null); }}>
             {[...Object.keys(AXES), 'Custom'].map((k) => <option key={k}>{k}</option>)}
           </select>
@@ -129,7 +129,7 @@ export default function StepTab({ log, logs }) {
           </div>
         )}
         <div className="section-title">Deteksi step otomatis</div>
-        <div className="grid2">
+        <div className="grid2" data-tour="step-detect">
           <label className="field">Min amplitude ({units})<input type="number" value={opt.minAmp} onChange={(e) => setOpt({ ...opt, minAmp: +e.target.value })} /></label>
           <label className="field">Min hold (s)<input type="number" step="0.1" value={opt.minHold} onChange={(e) => setOpt({ ...opt, minHold: +e.target.value })} /></label>
           <label className="field">Max transisi (s)<input type="number" step="0.1" value={opt.maxTrans} onChange={(e) => setOpt({ ...opt, maxTrans: +e.target.value })} /></label>
@@ -142,7 +142,7 @@ export default function StepTab({ log, logs }) {
         <label className="row hint" style={{ marginTop: 8 }}><input type="checkbox" checked={onlyFlying} onChange={(e) => setOnlyFlying(e.target.checked)} />Hanya saat terbang (STAT.isFlying)</label>
         <div className="section-title">Step terdeteksi ({steps.length})</div>
         {!rS || !yS ? <div className="hint">Kolom tidak ditemukan di log ini.</div> : (
-          <>
+          <div data-tour="step-list">
             <button className="btn small" onClick={analyzeAll} disabled={!steps.length}>Analisis semua → tabel</button>
             <table className="tbl" style={{ marginTop: 6 }}>
               <thead><tr><th>#</th><th>t (s)</th><th>Δ ({units})</th></tr></thead>
@@ -155,18 +155,18 @@ export default function StepTab({ log, logs }) {
               </tbody>
             </table>
             {!steps.length && <div className="hint" style={{ marginTop: 6 }}>Tidak ada step memenuhi kriteria. Turunkan min amplitude/hold, atau drag rentang di grafik overview.</div>}
-          </>
+          </div>
         )}
       </div>
 
       <div className="pane">
-        <div className="card">
+        <div className="card" data-tour="step-overview">
           <div className="card-head"><h3>Overview</h3><span className="hint">Drag di grafik untuk memilih jendela analisis manual (awal drag = waktu step)</span></div>
           <Chart data={overview} series={ovSeries} height={200} yLabel={units} selectMode="select"
             onSelect={(a, b) => setWin({ tStep: a, tEnd: b })} onSeek={(t) => clock.set({ t })}
             bands={[...steps.map((s) => ({ t0: s.tStep, t1: s.tEnd, color: 'rgba(63,162,255,0.10)' })), ...(win ? [{ t0: win.tStep, t1: win.tEnd, color: 'rgba(255,210,63,0.22)' }] : [])]} />
         </div>
-        <div className="card">
+        <div className="card" data-tour="step-window">
           <div className="card-head">
             <h3>Step window {win && `— t = ${fmt(win.tStep, 2)} … ${fmt(win.tEnd, 2)} s`}</h3>
             <div className="spacer" />
@@ -176,7 +176,7 @@ export default function StepTab({ log, logs }) {
           {win ? <Chart data={zoom} series={zSeries} height={300} xLabel="Time since step (s)" yLabel={units} showClock={false} markers={markers} hlines={hlines} />
             : <div className="hint" style={{ padding: 40, textAlign: 'center' }}>Pilih step di daftar kiri atau drag rentang di overview.</div>}
         </div>
-        <div className="card">
+        <div className="card" data-tour="step-results">
           <div className="card-head">
             <h3>Tabel hasil ({results.length})</h3>
             <div className="spacer" />
@@ -203,7 +203,7 @@ export default function StepTab({ log, logs }) {
         </div>
       </div>
 
-      <div className="pane bordered-l">
+      <div className="pane bordered-l" data-tour="step-metrics">
         <div className="section-title" style={{ marginTop: 0 }}>Metrik respons step</div>
         {!m ? <div className="hint">Belum ada jendela yang dianalisis.</div> : m.error ? <div className="hint">{m.error}</div> : (
           <>

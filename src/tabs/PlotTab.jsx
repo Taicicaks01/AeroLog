@@ -117,11 +117,12 @@ export default function PlotTab({ log, logs }) {
     <div className="page with-side">
       <div className="pane bordered">
         {logs.length > 1 && (
-          <div className="field" style={{ marginBottom: 8 }}>Sumber log
+          <div className="field" style={{ marginBottom: 8 }} data-tour="plot-source">Sumber log
             <select value={L.id} onChange={(e) => setTreeLog(+e.target.value)}>{logs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
             <span>Time offset (s) <input type="number" step="0.1" value={L.timeOffset} onChange={(e) => { L.timeOffset = +e.target.value || 0; force((x) => x + 1); }} /></span>
           </div>
         )}
+        <div data-tour="plot-tree">
         <input placeholder="Cari pesan / kolom…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginBottom: 8 }} />
         <div className="tree">
           {msgs.map((T) => (
@@ -133,9 +134,10 @@ export default function PlotTab({ log, logs }) {
             </div>
           ))}
         </div>
+        </div>
       </div>
       <div className="pane">
-        <div className="row" style={{ marginBottom: 10 }}>
+        <div className="row" style={{ marginBottom: 10 }} data-tour="plot-toolbar">
           <button className="btn" onClick={() => { const p = newPanel(); setPanels((ps) => [...ps, p]); setSel(p.id); }}>+ Panel kosong</button>
           <select value="" onChange={(e) => e.target.value && applyPreset(e.target.value)}>
             <option value="">+ Preset…</option>
@@ -146,11 +148,13 @@ export default function PlotTab({ log, logs }) {
           {!!lockW && <select value={lockW} onChange={(e) => setLockW(+e.target.value)} title="Lebar jendela waktu">{[5, 10, 20, 30, 60, 120].map((w) => <option key={w} value={w}>{w} s</option>)}</select>}
           <span className="hint">Drag = zoom (semua panel ikut) · double-click = pindah waktu replay · klik panel untuk memilih tujuan kolom</span>
         </div>
+        <div data-tour="plot-panels">
         {panels.map((p) => (
           <Panel key={p.id} panel={p} logs={logs} selected={p.id === sel} onSelect={() => setSel(p.id)} register={register} lockWindow={lockW}
             onChange={(np) => setPanels((ps) => ps.map((x) => (x.id === p.id ? np : x)))}
             onRemove={() => setPanels((ps) => ps.filter((x) => x.id !== p.id))} />
         ))}
+        </div>
       </div>
     </div>
   );

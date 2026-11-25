@@ -50,25 +50,25 @@ export default function PidTab({ log }) {
   return (
     <div className="page with-side-r">
       <div className="pane">
-        <div className="row" style={{ marginBottom: 10 }}>
+        <div className="row" style={{ marginBottom: 10 }} data-tour="pid-axis">
           <div className="glass seg">{Object.keys(AXES).map((k) => <button key={k} className={`btn small ${axis === k ? 'on' : ''}`} onClick={() => { setAxis(k); setRange(null); plots.current.clear(); }}>{k}</button>)}</div>
           <button className={`btn small ${lockW ? 'on' : ''}`} title="Garis waktu diam di tengah, grafik yang bergeser saat play" onClick={() => setLockW(lockW ? 0 : 20)}>⌖ Lock cursor</button>
           {!!lockW && <select value={lockW} onChange={(e) => setLockW(+e.target.value)}>{[5, 10, 20, 30, 60].map((w) => <option key={w} value={w}>{w} s</option>)}</select>}
           <span className="hint">Drag = zoom (sinkron) · statistik di kanan mengikuti rentang zoom · double-click = pindah waktu</span>
         </div>
-        <div className="card"><div className="card-head"><h3>{A.msg}: target vs actual rate (°/s)</h3><div className="spacer" />
+        <div className="card" data-tour="pid-track"><div className="card-head"><h3>{A.msg}: target vs actual rate (°/s)</h3><div className="spacer" />
           <button className="btn small" onClick={() => exportJournalPng({ series: s1, data: trk, yLabel: 'Rate (deg/s)', title: `${axis} rate controller`, xRange: range }, `${A.msg}_tracking.png`)}>PNG</button></div>
           <Chart data={trk} series={s1} height={220} yLabel="°/s" syncKey="pid" onScale={onScale} onCreate={(u) => plots.current.add(u)} onSeek={(t) => clock.set({ t })} lockWindow={lockW} />
         </div>
-        <div className="card"><div className="card-head"><h3>{A.msg}: kontribusi suku P / I / D / FF</h3><div className="spacer" />
+        <div className="card" data-tour="pid-terms"><div className="card-head"><h3>{A.msg}: kontribusi suku P / I / D / FF</h3><div className="spacer" />
           <button className="btn small" onClick={() => exportJournalPng({ series: s2, data: terms, yLabel: 'Controller output', title: `${axis} PID terms`, xRange: range }, `${A.msg}_terms.png`)}>PNG</button></div>
           <Chart data={terms} series={s2} height={240} syncKey="pid" onScale={onScale} onCreate={(u) => plots.current.add(u)} onSeek={(t) => clock.set({ t })} lockWindow={lockW} />
         </div>
-        <div className="card"><div className="card-head"><h3>Servo output {servoCh ? `(SERVO${servoCh}, function ${A.servoFn})` : '— tidak ditemukan di SERVOn_FUNCTION'}</h3></div>
+        <div className="card" data-tour="pid-servo"><div className="card-head"><h3>Servo output {servoCh ? `(SERVO${servoCh}, function ${A.servoFn})` : '— tidak ditemukan di SERVOn_FUNCTION'}</h3></div>
           {servo && <Chart data={servo} series={s3} height={160} yLabel="µs" syncKey="pid" onScale={onScale} onCreate={(u) => plots.current.add(u)} onSeek={(t) => clock.set({ t })} lockWindow={lockW} />}
         </div>
       </div>
-      <div className="pane bordered-l">
+      <div className="pane bordered-l" data-tour="pid-stats">
         <div className="section-title" style={{ marginTop: 0 }}>Statistik suku {range ? `(${fmt(range[0], 1)}–${fmt(range[1], 1)} s)` : '(seluruh log)'}</div>
         <table className="tbl">
           <thead><tr><th>Term</th><th>Mean</th><th>RMS</th><th>Min</th><th>Max</th><th>Share</th></tr></thead>

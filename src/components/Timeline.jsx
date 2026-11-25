@@ -181,8 +181,8 @@ export default function Timeline({ log }) {
   for (let s = Math.ceil(v0 / step) * step; s <= v1; s += step) scale.push(s);
 
   return (
-    <footer className="timeline">
-      <div className="tl-controls">
+    <footer className="timeline" data-tour="timeline">
+      <div className="tl-controls" data-tour="tl-controls">
         <button className="btn" title="Mundur 5 s (←)" onClick={() => clock.set({ t: clock.get().t - 5 })}>⏪</button>
         <button className="btn play" title="Play/Pause (Space)" onClick={() => { const c = clock.get().t; clock.set({ playing: !playing, t: c >= D ? 0 : c }); }}>{playing ? '⏸' : '▶'}</button>
         <button className="btn" title="Maju 5 s (→)" onClick={() => clock.set({ t: clock.get().t + 5 })}>⏩</button>
@@ -210,7 +210,7 @@ export default function Timeline({ log }) {
           <div className="thumb" style={{ left: `${(Math.max(0, v0) / D) * 100}%`, width: `${((Math.min(D, v1) - Math.max(0, v0)) / D) * 100}%` }} onPointerDown={onThumbDown} />
         </div>
       </div>
-      <div className="tl-right">
+      <div className="tl-right" data-tour="tl-right">
         <div className="row" style={{ gap: 4 }}>
           <button className="btn small" title="Zoom in (scroll ke atas di timeline)" onClick={() => zoomAt(0.5)}>＋</button>
           <button className="btn small" title="Zoom out" onClick={() => zoomAt(2)}>－</button>

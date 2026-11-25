@@ -12,6 +12,10 @@ import FftTab from './tabs/FftTab.jsx';
 import ParamsTab from './tabs/ParamsTab.jsx';
 import DataTab from './tabs/DataTab.jsx';
 import SummaryTab from './tabs/SummaryTab.jsx';
+import Tour from './components/Tour.jsx';
+import Settings from './components/Settings.jsx';
+import { TOURS } from './lib/helpContent.js';
+import { tourPrefs } from './lib/prefs.js';
 
 const TABS = [
   ['replay', 'Replay 3D'],
@@ -36,8 +40,32 @@ export default function App() {
   const [over, setOver] = useState(false);
   const fileInput = useRef(null);
   const addMode = useRef(false);
+  // tour & bantuan
+  const [tour, setTour] = useState(null); // { id, title, steps, key }
+  const [modal, setModal] = useState(null); // 'settings' | null
+  const [helpMenu, setHelpMenu] = useState(false);
+  const [tourAuto, setTourAutoState] = useState(() => tourPrefs.auto());
+  const setTourAuto = (on) => { tourPrefs.setAuto(on); setTourAutoState(on); };
 
   const log = logs.find((l) => l.id === activeId) ?? null;
+
+  const startTour = useCallback((id) => {
+    const t = TOURS[id];
+    if (t) { setModal(null); setHelpMenu(false); setTour({ id, ...t, key: Date.now() }); }
+  }, []);
+  const closeTour = useCallback((id) => { tourPrefs.markSeen(id); setTour(null); }, []);
+  const replayTour = useCallback(() => startTour(log ? 'main' : 'welcome'), [startTour, log]);
+
+  // Tour otomatis: "welcome" saat belum ada log, "main" setelah log pertama dibuka,
+  // lalu tour per tab saat tab itu dibuka pertama kali. Masing-masing hanya sekali.
+  useEffect(() => {
+    if (!tourAuto || tour || modal || progress !== null) return undefined;
+    const candidates = log ? ['main', `tab.${tab}`] : ['welcome'];
+    const id = candidates.find((c) => TOURS[c] && !tourPrefs.seen(c));
+    if (!id) return undefined;
+    const h = setTimeout(() => startTour(id), 600);
+    return () => clearTimeout(h);
+  }, [tourAuto, tour, modal, progress, log, tab, startTour]);
 
   const notify = useCallback((msg, err = false) => {
     setToast({ msg, err });
@@ -74,8 +102,15 @@ export default function App() {
     }
   }, [ingest, logs.length]);
 
+  // Perintah dari menu aplikasi (Electron). Lewat ref supaya selalu memakai state terbaru.
+  const onMenuRef = useRef(null);
+  onMenuRef.current = (cmd) => {
+    if (cmd === 'open' || cmd === 'add') openDialog(cmd === 'add');
+    else if (cmd === 'tour') replayTour();
+    else if (cmd === 'settings') { setTour(null); setModal('settings'); }
+  };
   useEffect(() => {
-    window.desktop?.onMenu?.((cmd) => openDialog(cmd === 'add'));
+    window.desktop?.onMenu?.((cmd) => onMenuRef.current?.(cmd));
     window.desktop?.onOpenPath?.(async (p) => ingest([await window.desktop.readPath(p)], false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -138,22 +173,36 @@ export default function App() {
                 {logs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             ) : <span className="file-name" title={log.name}>{log.name}</span>}
-            <nav className="tabs">
+            <nav className="tabs" data-tour="tabs">
               {TABS.map(([k, label]) => (
-                <button key={k} className={`tab ${tab === k ? 'active' : ''}`} onClick={() => goTab(k)}>{label}</button>
+                <button key={k} className={`tab ${tab === k ? 'active' : ''}`} data-tour={`tab-${k}`} onClick={() => goTab(k)}>{label}</button>
               ))}
             </nav>
           </>
         )}
         <div className="spacer" />
-        {log && <button className="btn" onClick={() => openDialog(true)} title="Tambah log lain untuk dibandingkan (Ctrl+Shift+O)">+ Compare</button>}
-        <button className="btn primary" onClick={() => openDialog(false)}>Open .BIN</button>
+        {log && <button className="btn" data-tour="compare" onClick={() => openDialog(true)} title="Tambah log lain untuk dibandingkan (Ctrl+Shift+O)">+ Compare</button>}
+        <button className="btn primary" data-tour="open" onClick={() => openDialog(false)}>Open .BIN</button>
+        <div className="menu-wrap" data-tour="help">
+          <button className={`btn ${helpMenu ? 'on' : ''}`} onClick={() => setHelpMenu((v) => !v)} title="Bantuan, tour, dan pengaturan">Bantuan ▾</button>
+          {helpMenu && (
+            <>
+              <div className="menu-back" onMouseDown={() => setHelpMenu(false)} />
+              <div className="menu">
+                <button onClick={replayTour}>Tampilkan tour lagi</button>
+                {log && TOURS[`tab.${tab}`] && <button onClick={() => startTour(`tab.${tab}`)}>Tour tab ini</button>}
+                <hr />
+                <button onClick={() => { setHelpMenu(false); setModal('settings'); }}>Pengaturan…</button>
+              </div>
+            </>
+          )}
+        </div>
       </header>
 
       <main className="main">
         {!log ? (
           <div className="empty">
-            <div className={`drop ${over ? 'over' : ''}`}>
+            <div className={`drop ${over ? 'over' : ''}`} data-tour="drop">
               <Logo size={72} />
               <h1 style={{ marginTop: 14 }}>AeroLog</h1>
               <p style={{ marginTop: 0 }}>Flight Log Analyzer · ArduPilot DataFlash (.BIN)</p>
@@ -195,6 +244,8 @@ export default function App() {
 
       {log && <Timeline log={log} />}
       {toast && <div className={`toast ${toast.err ? 'err' : ''}`}>{toast.msg}</div>}
+      {modal === 'settings' && <Settings onClose={() => setModal(null)} tourAuto={tourAuto} setTourAuto={setTourAuto} onStartTour={replayTour} />}
+      {tour && <Tour key={tour.key} tour={tour} onClose={() => closeTour(tour.id)} />}
     </div>
   );
 }
