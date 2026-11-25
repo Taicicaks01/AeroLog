@@ -6,6 +6,7 @@ import Chart, { exportJournalPng } from '../components/Chart.jsx';
 import { alignSeries, detectSteps, stepMetrics, trackingMetrics, fmt } from '../lib/analysis.js';
 import { clock } from '../lib/clock.js';
 import { saveFile, toCsv, csvFilter } from '../lib/save.js';
+import { STEP_TIPS as TIP } from '../lib/helpContent.js';
 
 const AXES = {
   Roll: { r: ['ATT', 'DesRoll'], y: ['ATT', 'Roll'] },
@@ -116,7 +117,7 @@ export default function StepTab({ log, logs }) {
   return (
     <div className="page three">
       <div className="pane bordered">
-        <div className="field" data-tour="step-axis">Sumbu (axis)
+        <div className="field tip" data-tour="step-axis" title={TIP.axis}><span className="tl">Sumbu (axis)</span>
           <select value={axis} onChange={(e) => { setAxis(e.target.value); setWin(null); }}>
             {[...Object.keys(AXES), 'Custom'].map((k) => <option key={k}>{k}</option>)}
           </select>
@@ -124,26 +125,26 @@ export default function StepTab({ log, logs }) {
         {axis === 'Custom' && (
           <div style={{ marginTop: 8 }}>
             <datalist id="flds">{fields.map((f) => <option key={f} value={f} />)}</datalist>
-            <div className="field">Setpoint<input list="flds" value={custom.r} onChange={(e) => setCustom({ ...custom, r: e.target.value })} /></div>
-            <div className="field">Actual<input list="flds" value={custom.y} onChange={(e) => setCustom({ ...custom, y: e.target.value })} /></div>
+            <div className="field tip" title={TIP.customR}><span className="tl">Setpoint</span><input list="flds" value={custom.r} onChange={(e) => setCustom({ ...custom, r: e.target.value })} /></div>
+            <div className="field tip" title={TIP.customY}><span className="tl">Actual</span><input list="flds" value={custom.y} onChange={(e) => setCustom({ ...custom, y: e.target.value })} /></div>
           </div>
         )}
         <div className="section-title">Deteksi step otomatis</div>
         <div className="grid2" data-tour="step-detect">
-          <label className="field">Min amplitude ({units})<input type="number" value={opt.minAmp} onChange={(e) => setOpt({ ...opt, minAmp: +e.target.value })} /></label>
-          <label className="field">Min hold (s)<input type="number" step="0.1" value={opt.minHold} onChange={(e) => setOpt({ ...opt, minHold: +e.target.value })} /></label>
-          <label className="field">Max transisi (s)<input type="number" step="0.1" value={opt.maxTrans} onChange={(e) => setOpt({ ...opt, maxTrans: +e.target.value })} /></label>
-          <label className="field">Window maks (s)<input type="number" step="0.5" value={opt.window} onChange={(e) => setOpt({ ...opt, window: +e.target.value })} /></label>
-          <label className="field">Settling band
+          <label className="field tip" title={TIP.minAmp}><span className="tl">Min amplitude ({units})</span><input type="number" value={opt.minAmp} onChange={(e) => setOpt({ ...opt, minAmp: +e.target.value })} /></label>
+          <label className="field tip" title={TIP.minHold}><span className="tl">Min hold (s)</span><input type="number" step="0.1" value={opt.minHold} onChange={(e) => setOpt({ ...opt, minHold: +e.target.value })} /></label>
+          <label className="field tip" title={TIP.maxTrans}><span className="tl">Max transisi (s)</span><input type="number" step="0.1" value={opt.maxTrans} onChange={(e) => setOpt({ ...opt, maxTrans: +e.target.value })} /></label>
+          <label className="field tip" title={TIP.window}><span className="tl">Window maks (s)</span><input type="number" step="0.5" value={opt.window} onChange={(e) => setOpt({ ...opt, window: +e.target.value })} /></label>
+          <label className="field tip" title={TIP.band}><span className="tl">Settling band</span>
             <select value={opt.band} onChange={(e) => setOpt({ ...opt, band: +e.target.value })}><option value={0.02}>±2%</option><option value={0.05}>±5%</option></select>
           </label>
-          <label className="field">Pre-step (s)<input type="number" step="0.1" value={opt.pre} onChange={(e) => setOpt({ ...opt, pre: +e.target.value })} /></label>
+          <label className="field tip" title={TIP.pre}><span className="tl">Pre-step (s)</span><input type="number" step="0.1" value={opt.pre} onChange={(e) => setOpt({ ...opt, pre: +e.target.value })} /></label>
         </div>
-        <label className="row hint" style={{ marginTop: 8 }}><input type="checkbox" checked={onlyFlying} onChange={(e) => setOnlyFlying(e.target.checked)} />Hanya saat terbang (STAT.isFlying)</label>
+        <label className="row hint tip" style={{ marginTop: 8 }} title={TIP.onlyFlying}><input type="checkbox" checked={onlyFlying} onChange={(e) => setOnlyFlying(e.target.checked)} /><span className="tl">Hanya saat terbang (STAT.isFlying)</span></label>
         <div className="section-title">Step terdeteksi ({steps.length})</div>
         {!rS || !yS ? <div className="hint">Kolom tidak ditemukan di log ini.</div> : (
           <div data-tour="step-list">
-            <button className="btn small" onClick={analyzeAll} disabled={!steps.length}>Analisis semua → tabel</button>
+            <button className="btn small" onClick={analyzeAll} disabled={!steps.length} title={TIP.analyzeAll}>Analisis semua → tabel</button>
             <table className="tbl" style={{ marginTop: 6 }}>
               <thead><tr><th>#</th><th>t (s)</th><th>Δ ({units})</th></tr></thead>
               <tbody>

@@ -295,3 +295,29 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .tour-foot { display: flex; gap: 6px; align-items: center; }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.ghost:hover { color: var(--text); border-color: var(--line-2); }
+
+/* ---------- bantuan per tab & panduan ---------- */
+.tab-wrap { display: inline-flex; align-items: center; gap: 3px; }
+.tab-help { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--brand-2); font-weight: 800; font-size: 12px; cursor: pointer; display: grid; place-items: center; }
+.tab-help:hover { border-color: var(--brand); background: var(--brand); color: #fff; }
+.menu kbd { float: right; font: 10.5px var(--mono); color: var(--dim); border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; margin-left: 12px; }
+.help { font-size: 13px; }
+.help ol, .guide-notes ul { margin: 0; padding-left: 20px; line-height: 1.55; }
+.help ol li { margin-bottom: 4px; }
+.help-terms { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.help-terms > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+.help-terms dt { font-weight: 700; }
+.help-terms dt em { font-style: normal; font-weight: 500; color: var(--dim); }
+.help-terms dd { margin: 3px 0 0; color: var(--muted); line-height: 1.45; }
+.help-case { border-left: 3px solid var(--brand); padding: 4px 0 4px 10px; margin-bottom: 10px; }
+.help-case .rich { color: var(--muted); margin-top: 3px; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; font-size: inherit; }
+.guide-intro { color: var(--muted); margin-bottom: 12px; }
+.guide-tabs { margin-bottom: 12px; flex-wrap: wrap; width: fit-content; }
+.guide-steps { margin: 10px 0 0; padding-left: 22px; }
+.guide-steps li { margin-bottom: 12px; }
+.guide-steps li .rich { color: var(--muted); margin-top: 2px; }
+.guide-notes { margin-top: 10px; padding: 10px 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; }
+.guide-notes b { display: block; margin-bottom: 4px; }
+.field.tip, .row.tip { cursor: help; }
+.field.tip > .tl, .row.tip > .tl { text-decoration: underline dotted var(--dim); text-underline-offset: 3px; }

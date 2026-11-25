@@ -52,6 +52,9 @@ app.whenReady().then(() => {
       { type: 'separator' }, { role: 'quit', label: 'Keluar' } ] },
     { label: 'View', submenu: [ { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' } ] },
     { label: 'Help', submenu: [
+      { label: 'Bantuan tab ini', accelerator: 'F1', click: () => win.webContents.send('menu', 'help-tab') },
+      { label: 'Panduan analisis skripsi', click: () => win.webContents.send('menu', 'guide') },
+      { type: 'separator' },
       { label: 'Tampilkan tour lagi', click: () => win.webContents.send('menu', 'tour') },
       { label: 'Pengaturan…', accelerator: 'CmdOrCtrl+,', click: () => win.webContents.send('menu', 'settings') },
       { type: 'separator' },

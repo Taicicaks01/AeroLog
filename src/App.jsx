@@ -14,7 +14,9 @@ import DataTab from './tabs/DataTab.jsx';
 import SummaryTab from './tabs/SummaryTab.jsx';
 import Tour from './components/Tour.jsx';
 import Settings from './components/Settings.jsx';
-import { TOURS } from './lib/helpContent.js';
+import HelpPanel from './components/HelpPanel.jsx';
+import Guide from './components/Guide.jsx';
+import { TOURS, HELP } from './lib/helpContent.js';
 import { tourPrefs } from './lib/prefs.js';
 
 const TABS = [
@@ -42,7 +44,7 @@ export default function App() {
   const addMode = useRef(false);
   // tour & bantuan
   const [tour, setTour] = useState(null); // { id, title, steps, key }
-  const [modal, setModal] = useState(null); // 'settings' | null
+  const [modal, setModal] = useState(null); // 'settings' | 'help' | 'guide' | null
   const [helpMenu, setHelpMenu] = useState(false);
   const [tourAuto, setTourAutoState] = useState(() => tourPrefs.auto());
   const setTourAuto = (on) => { tourPrefs.setAuto(on); setTourAutoState(on); };
@@ -108,6 +110,8 @@ export default function App() {
     if (cmd === 'open' || cmd === 'add') openDialog(cmd === 'add');
     else if (cmd === 'tour') replayTour();
     else if (cmd === 'settings') { setTour(null); setModal('settings'); }
+    else if (cmd === 'guide') { setTour(null); setModal('guide'); }
+    else if (cmd === 'help-tab') { if (log) { setTour(null); setModal('help'); } else setModal('guide'); }
   };
   useEffect(() => {
     window.desktop?.onMenu?.((cmd) => onMenuRef.current?.(cmd));
@@ -143,6 +147,7 @@ export default function App() {
       if (e.code === 'ArrowRight') clock.set({ t: s.t + (e.shiftKey ? 30 : 5) });
       if (e.code === 'ArrowLeft') clock.set({ t: s.t - (e.shiftKey ? 30 : 5) });
       if ((e.ctrlKey || e.metaKey) && e.key === 'o' && !window.desktop) { e.preventDefault(); openDialog(e.shiftKey); }
+      if (e.key === 'F1' && !window.desktop) { e.preventDefault(); onMenuRef.current?.('help-tab'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -175,7 +180,10 @@ export default function App() {
             ) : <span className="file-name" title={log.name}>{log.name}</span>}
             <nav className="tabs" data-tour="tabs">
               {TABS.map(([k, label]) => (
-                <button key={k} className={`tab ${tab === k ? 'active' : ''}`} data-tour={`tab-${k}`} onClick={() => goTab(k)}>{label}</button>
+                <span key={k} className="tab-wrap">
+                  <button className={`tab ${tab === k ? 'active' : ''}`} data-tour={`tab-${k}`} onClick={() => goTab(k)}>{label}</button>
+                  {tab === k && HELP[k] && <button className="tab-help" data-tour="tab-help" title={`Bantuan tab ${label} (F1)`} onClick={() => setModal('help')}>?</button>}
+                </span>
               ))}
             </nav>
           </>
@@ -189,6 +197,9 @@ export default function App() {
             <>
               <div className="menu-back" onMouseDown={() => setHelpMenu(false)} />
               <div className="menu">
+                {log && HELP[tab] && <button onClick={() => { setHelpMenu(false); setModal('help'); }}>Bantuan tab ini <kbd>F1</kbd></button>}
+                <button onClick={() => { setHelpMenu(false); setModal('guide'); }}>Panduan analisis skripsi</button>
+                <hr />
                 <button onClick={replayTour}>Tampilkan tour lagi</button>
                 {log && TOURS[`tab.${tab}`] && <button onClick={() => startTour(`tab.${tab}`)}>Tour tab ini</button>}
                 <hr />
@@ -244,6 +255,8 @@ export default function App() {
 
       {log && <Timeline log={log} />}
       {toast && <div className={`toast ${toast.err ? 'err' : ''}`}>{toast.msg}</div>}
+      {modal === 'help' && log && <HelpPanel tab={tab} onClose={() => setModal(null)} onTour={() => startTour(`tab.${tab}`)} onGuide={() => setModal('guide')} />}
+      {modal === 'guide' && <Guide onClose={() => setModal(null)} />}
       {modal === 'settings' && <Settings onClose={() => setModal(null)} tourAuto={tourAuto} setTourAuto={setTourAuto} onStartTour={replayTour} />}
       {tour && <Tour key={tour.key} tour={tour} onClose={() => closeTour(tour.id)} />}
     </div>
