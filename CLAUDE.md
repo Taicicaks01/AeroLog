@@ -26,7 +26,11 @@ Jalankan `npm run test:analysis` dan `npm run validate` setiap mengubah `src/lib
 
 - `electron/main.cjs` (jendela, menu, dialog), `electron/preload.cjs` (`window.desktop`).
 - `src/App.jsx` — kerangka, daftar `TABS`, pemuatan file, loop playback.
-- `src/lib/` — logika murni tanpa UI: `dfparser.js` (parser, jalan di `parser.worker.js`), `logmodel.js` (FlightLog: `series()`, `at()`, mode, event), `analysis.js` (resampling 100 Hz, `detectSteps`, `stepMetrics`, IAE/ISE/ITAE, FFT, `stats`), `clock.js` (waktu replay global), `save.js`.
+- `src/lib/` — logika murni tanpa UI:
+  - `dfparser.js` (parser `.BIN` termasuk `float16` `'g'` & proteksi `FMT` korup, jalan di `parser.worker.js`)
+  - `logmodel.js` (`FlightLog`: `series()`, `at()`, mode, event, `buildFlightSegments()` estimasi terbang otomatis tanpa `STAT`, `syncAnchor()`)
+  - `analysis.js` (resampling 100 Hz, `detectSteps`, `stepMetrics`, IAE/ISE/ITAE, `chattering`, `detectSaturation`, `groupStepResults`, `toLatexTable`, `buildStepOverlay`, FFT `spectrum`, `dominantPeak`, STFT `spectrogram`, `stats`, `alignSeries`)
+  - `clock.js` (waktu replay global), `save.js` (ekspor CSV/PNG/LaTeX & buka/simpan sesi `.aerolog.json`).
 - `src/components/` — Chart (uPlot), Timeline, Viewer3D (Cesium), MapView (Leaflet), Instruments.
 - `src/tabs/` — satu file per tab: ReplayView, PlotTab, StepTab, PidTab, FftTab, SummaryTab, ParamsTab, DataTab.
 

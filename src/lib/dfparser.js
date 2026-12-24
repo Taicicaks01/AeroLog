@@ -8,6 +8,17 @@ const HEAD1 = 0xa3;
 const HEAD2 = 0x95;
 const FMT_ID = 128;
 
+// Konversi IEEE 754 binary16 (half-precision float, kode 'g' di ArduPilot 4.5+)
+function readFloat16(dv, o) {
+  const h = dv.getUint16(o, true);
+  const s = (h & 0x8000) ? -1 : 1;
+  const e = (h >> 10) & 0x1f;
+  const f = h & 0x03ff;
+  if (e === 0) return s * Math.pow(2, -14) * (f / 1024);
+  if (e === 31) return f ? NaN : s * Infinity;
+  return s * Math.pow(2, e - 15) * (1 + f / 1024);
+}
+
 // [ukuran byte, pembaca(dv, off) -> nilai, jenis]
 const FIELD = {
   a: [64, (dv, o) => { const r = []; for (let i = 0; i < 32; i++) r.push(dv.getInt16(o + i * 2, true)); return r.join(' '); }, 's'],
@@ -19,6 +30,7 @@ const FIELD = {
   i: [4, (dv, o) => dv.getInt32(o, true)],
   I: [4, (dv, o) => dv.getUint32(o, true)],
   f: [4, (dv, o) => dv.getFloat32(o, true)],
+  g: [2, readFloat16],
   d: [8, (dv, o) => dv.getFloat64(o, true)],
   c: [2, (dv, o) => dv.getInt16(o, true) / 100],
   C: [2, (dv, o) => dv.getUint16(o, true) / 100],
@@ -41,15 +53,17 @@ function readStr(u8, off, len) {
 }
 
 function compileFormat(id, name, format, columns, length) {
+  if (!Number.isInteger(length) || length < 3) return null;
   const fields = [];
   let off = 3;
   for (let i = 0; i < format.length; i++) {
     const ch = format[i];
     const spec = FIELD[ch];
     if (!spec) return null; // format tidak dikenal
-    fields.push({ name: columns[i] ?? `F${i}`, ch, off, size: spec[0], read: spec[1], str: spec[2] === 's' });
+    fields.push({ name: columns[i] || `F${i}`, ch, off, size: spec[0], read: spec[1], str: spec[2] === 's' });
     off += spec[0];
   }
+  if (off > length) return null; // paket FMT korup (payload melebihi panjang pesan)
   return { id, name, length, fields, columns: fields.map((f) => f.name), rows: 0, store: null };
 }
 
@@ -163,7 +177,7 @@ export function parseDataflash(buf, onProgress) {
     if (!T.hasTime) continue;
     const tus = T.cols.TimeUS;
     const t = new Float64Array(tus.length);
-    for (let k = 0; k < tus.length; k++) t[k] = (tus[k] - t0) / 1e6;
+    for (let k = 0; k < tus.length; k++) t[k] = tus[k] > 0 ? Math.max(0, (tus[k] - t0) / 1e6) : 0;
     T.t = t;
   }
   splitInstances(types);

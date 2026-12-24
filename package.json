@@ -1,7 +1,7 @@
 {
   "name": "aerolog",
   "productName": "AeroLog",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "AeroLog — Flight Log Analyzer untuk log ArduPilot DataFlash (.BIN)",
   "author": "Wayan",
   "license": "MIT",

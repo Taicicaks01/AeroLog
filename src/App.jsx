@@ -18,6 +18,7 @@ import HelpPanel from './components/HelpPanel.jsx';
 import Guide from './components/Guide.jsx';
 import { TOURS, HELP } from './lib/helpContent.js';
 import { tourPrefs } from './lib/prefs.js';
+import { saveFile, openTextFile, jsonFilter } from './lib/save.js';
 
 const TABS = [
   ['replay', 'Replay 3D'],
@@ -42,6 +43,19 @@ export default function App() {
   const [over, setOver] = useState(false);
   const fileInput = useRef(null);
   const addMode = useRef(false);
+  const toastTimer = useRef(0);
+  const sessionHooks = useRef({});
+  const pendingSession = useRef({});
+  const registerSession = useCallback((key, api) => {
+    if (api) {
+      sessionHooks.current[key] = api;
+      if (pendingSession.current[key]) {
+        const st = pendingSession.current[key];
+        delete pendingSession.current[key];
+        setTimeout(() => api.setState(st), 0);
+      }
+    } else delete sessionHooks.current[key];
+  }, []);
   // tour & bantuan
   const [tour, setTour] = useState(null); // { id, title, steps, key }
   const [modal, setModal] = useState(null); // 'settings' | 'help' | 'guide' | null
@@ -70,19 +84,34 @@ export default function App() {
   }, [tourAuto, tour, modal, progress, log, tab, startTour]);
 
   const notify = useCallback((msg, err = false) => {
+    clearTimeout(toastTimer.current);
     setToast({ msg, err });
-    setTimeout(() => setToast(null), err ? 6000 : 2500);
+    toastTimer.current = setTimeout(() => setToast(null), err ? 6000 : 2500);
   }, []);
 
   const ingest = useCallback(async (files, add) => {
+    let firstLoaded = !add;
     for (const f of files) {
       try {
         setProgress(0);
         const buf = f.data instanceof ArrayBuffer ? f.data : f.data.buffer ? f.data.buffer.slice(f.data.byteOffset, f.data.byteOffset + f.data.byteLength) : await f.data.arrayBuffer();
         const L = await loadLogBuffer(buf, f.name, setProgress);
         if (!L.messages) throw new Error('Tidak ada pesan DataFlash yang valid di file ini');
-        setLogs((prev) => (add ? [...prev, L] : [L, ...prev.filter((p) => p.name !== L.name)]));
-        if (!add) {
+        const isAdd = !firstLoaded;
+        firstLoaded = false;
+        setLogs((prev) => {
+          if (!isAdd) return [L, ...prev.filter((p) => p.name !== L.name)];
+          // Bila menambah log perbandingan dengan nama file yang sama (mis. 00000001.BIN dari folder berbeda), beri label pembeda
+          if (prev.some((p) => p.name === L.name)) {
+            const folder = f.path ? f.path.replace(/\\/g, '/').split('/').slice(-2, -1)[0] : '';
+            let candidate = folder ? `${folder}/${L.name}` : `${L.name} (#2)`;
+            let idx = 2;
+            while (prev.some((p) => p.name === candidate)) { idx++; candidate = `${L.name} (#${idx})`; }
+            L.name = candidate;
+          }
+          return [...prev, L];
+        });
+        if (!isAdd) {
           setActiveId(L.id);
           clock.set({ t: L.events.find((e) => e.kind === 'takeoff')?.t ? Math.max(0, L.events.find((e) => e.kind === 'takeoff').t - 5) : 0, duration: L.duration, playing: false });
         } else notify(`${L.name} ditambahkan untuk perbandingan`);
@@ -104,18 +133,76 @@ export default function App() {
     }
   }, [ingest, logs.length]);
 
+  const saveSession = useCallback(async () => {
+    if (!log) return;
+    const payload = {
+      app: 'AeroLog',
+      version: '0.3.2',
+      savedAt: new Date().toISOString(),
+      activeLog: log.name,
+      tab,
+      time: clock.get().t,
+      replayUi,
+      logs: logs.map((l) => ({ name: l.name, timeOffset: l.timeOffset || 0 })),
+      plot: sessionHooks.current.plot?.getState() ?? null,
+      step: sessionHooks.current.step?.getState() ?? null,
+    };
+    const base = log.name.replace(/[\\/]/g, '_').replace(/\.[^.]+$/, '');
+    const saved = await saveFile(`${base}.aerolog.json`, JSON.stringify(payload, null, 2), jsonFilter);
+    if (saved) notify('Sesi analisis berhasil disimpan');
+  }, [log, logs, tab, replayUi, notify]);
+
+  const loadSession = useCallback(async () => {
+    if (!log) { notify('Buka file .BIN terlebih dahulu sebelum memuat sesi', true); return; }
+    try {
+      const f = await openTextFile('Muat sesi analisis AeroLog', jsonFilter);
+      if (!f) return;
+      const data = JSON.parse(f.text);
+      if (data.app !== 'AeroLog') throw new Error('Format file sesi tidak dikenali');
+      if (Array.isArray(data.logs)) {
+        for (const sl of data.logs) {
+          const match = logs.find((l) => l.name === sl.name);
+          if (match && typeof sl.timeOffset === 'number') match.timeOffset = sl.timeOffset;
+        }
+      }
+      if (data.activeLog) {
+        const act = logs.find((l) => l.name === data.activeLog);
+        if (act) setActiveId(act.id);
+      }
+      if (data.replayUi) setReplayUi((u) => ({ ...u, ...data.replayUi }));
+      setVisited((v) => ({ ...v, ...(data.plot ? { plot: true } : {}), ...(data.step ? { step: true } : {}), ...(data.tab ? { [data.tab]: true } : {}) }));
+      if (data.plot) {
+        if (sessionHooks.current.plot) sessionHooks.current.plot.setState(data.plot);
+        else pendingSession.current.plot = data.plot;
+      }
+      if (data.step) {
+        if (sessionHooks.current.step) sessionHooks.current.step.setState(data.step);
+        else pendingSession.current.step = data.step;
+      }
+      if (data.tab) setTab(data.tab);
+      if (typeof data.time === 'number') clock.set({ t: data.time, playing: false });
+      setHelpMenu(false);
+      notify(`Sesi ${f.name} berhasil dimuat`);
+    } catch (e) {
+      notify(`Gagal memuat sesi: ${e.message}`, true);
+    }
+  }, [log, logs, notify]);
+
   // Perintah dari menu aplikasi (Electron). Lewat ref supaya selalu memakai state terbaru.
   const onMenuRef = useRef(null);
   onMenuRef.current = (cmd) => {
     if (cmd === 'open' || cmd === 'add') openDialog(cmd === 'add');
+    else if (cmd === 'save-session') saveSession();
+    else if (cmd === 'load-session') loadSession();
     else if (cmd === 'tour') replayTour();
     else if (cmd === 'settings') { setTour(null); setModal('settings'); }
     else if (cmd === 'guide') { setTour(null); setModal('guide'); }
     else if (cmd === 'help-tab') { if (log) { setTour(null); setModal('help'); } else setModal('guide'); }
   };
   useEffect(() => {
-    window.desktop?.onMenu?.((cmd) => onMenuRef.current?.(cmd));
-    window.desktop?.onOpenPath?.(async (p) => ingest([await window.desktop.readPath(p)], false));
+    const offMenu = window.desktop?.onMenu?.((cmd) => onMenuRef.current?.(cmd));
+    const offOpen = window.desktop?.onOpenPath?.(async (p) => ingest([await window.desktop.readPath(p)], false));
+    return () => { if (typeof offMenu === 'function') offMenu(); if (typeof offOpen === 'function') offOpen(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // loop playback
@@ -141,17 +228,18 @@ export default function App() {
   // shortcut keyboard
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
       const s = clock.get();
       if (e.code === 'Space') { e.preventDefault(); clock.set({ playing: !s.playing }); }
       if (e.code === 'ArrowRight') clock.set({ t: s.t + (e.shiftKey ? 30 : 5) });
       if (e.code === 'ArrowLeft') clock.set({ t: s.t - (e.shiftKey ? 30 : 5) });
-      if ((e.ctrlKey || e.metaKey) && e.key === 'o' && !window.desktop) { e.preventDefault(); openDialog(e.shiftKey); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o' && !window.desktop) { e.preventDefault(); openDialog(e.shiftKey); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !window.desktop) { e.preventDefault(); saveSession(); }
       if (e.key === 'F1' && !window.desktop) { e.preventDefault(); onMenuRef.current?.('help-tab'); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openDialog]);
+  }, [openDialog, saveSession]);
 
   const onDrop = (e) => {
     e.preventDefault();
@@ -161,12 +249,15 @@ export default function App() {
   };
 
   const removeLog = (id) => {
-    setLogs((prev) => prev.filter((l) => l.id !== id));
-    if (id === activeId) setActiveId(logs.find((l) => l.id !== id)?.id ?? null);
+    setLogs((prev) => {
+      const next = prev.filter((l) => l.id !== id);
+      if (id === activeId) setActiveId(next[0]?.id ?? null);
+      return next;
+    });
   };
 
   return (
-    <div className="app" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+    <div className="app" onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }} onDrop={onDrop}>
       <input ref={fileInput} type="file" accept=".bin,.BIN" multiple hidden
         onChange={(e) => { ingest([...e.target.files].map((f) => ({ name: f.name, data: f })), addMode.current && logs.length > 0); e.target.value = ''; }} />
       <header className="topbar">
@@ -197,6 +288,13 @@ export default function App() {
             <>
               <div className="menu-back" onMouseDown={() => setHelpMenu(false)} />
               <div className="menu">
+                {log && (
+                  <>
+                    <button onClick={() => { setHelpMenu(false); saveSession(); }}>Simpan sesi analisis <kbd>Ctrl+S</kbd></button>
+                    <button onClick={loadSession}>Muat sesi analisis…</button>
+                    <hr />
+                  </>
+                )}
                 {log && HELP[tab] && <button onClick={() => { setHelpMenu(false); setModal('help'); }}>Bantuan tab ini <kbd>F1</kbd></button>}
                 <button onClick={() => { setHelpMenu(false); setModal('guide'); }}>Panduan analisis skripsi</button>
                 <hr />
@@ -235,11 +333,11 @@ export default function App() {
             {/* Semua tab yang pernah dibuka tetap ter-mount (hanya disembunyikan), sehingga
                 pengaturan (kamera, model, panel plot, hasil step, dll.) tidak hilang saat pindah tab. */}
             {TABS.map(([k]) => visited[k] && (
-              <div key={`${k}:${activeId}`} className="tab-host" style={{ display: tab === k ? 'block' : 'none' }}>
+              <div key={k} className="tab-host" style={{ display: tab === k ? 'block' : 'none' }}>
                 <ErrorBoundary resetKey={activeId}>
                   {k === 'replay' && <ReplayView log={log} active={tab === 'replay'} ui={replayUi} setUi={setReplayUi} />}
-                  {k === 'plot' && <PlotTab log={log} logs={logs} active={tab === 'plot'} />}
-                  {k === 'step' && <StepTab log={log} logs={logs} />}
+                  {k === 'plot' && <PlotTab log={log} logs={logs} active={tab === 'plot'} registerSession={registerSession} />}
+                  {k === 'step' && <StepTab log={log} logs={logs} onSelectLog={(id) => { setActiveId(id); clock.set({ t: 0 }); }} registerSession={registerSession} />}
                   {k === 'pid' && <PidTab log={log} />}
                   {k === 'fft' && <FftTab log={log} />}
                   {k === 'summary' && <SummaryTab log={log} logs={logs} onRemove={removeLog} onActivate={setActiveId} />}

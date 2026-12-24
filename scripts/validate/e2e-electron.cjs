@@ -20,7 +20,13 @@ const path = require('path');
   w.on('pageerror', (e) => errs.push(e.message));
   w.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   await w.waitForSelector('.tl-track');
-  await w.waitForTimeout(3000);
+  await w.waitForTimeout(1500);
+  if (await w.locator('.tour-root').count() > 0) { await w.keyboard.press('Escape'); await w.waitForTimeout(250); }
+  await w.getByRole('button', { name: 'Bantuan ▾' }).click();
+  await w.locator('.menu button', { hasText: 'Pengaturan' }).click();
+  if (await w.locator('.modal input.switch').isChecked()) await w.locator('.modal input.switch').click();
+  await w.keyboard.press('Escape');
+  await w.waitForTimeout(300);
   const files = () => fs.readdirSync(outDir);
   const btn = (name, exact = true) => w.getByRole('button', { name, exact });
 

@@ -47,8 +47,8 @@ export function buildAlerts(log) {
     }
   }
   for (const e of log.events) {
-    if (e.kind === 'takeoff') add(e.t, 'success', 'Takeoff', 'takeoff');
-    if (e.kind === 'landing') add(e.t, 'success', 'Landing', 'landing');
+    if (e.kind === 'takeoff') add(e.t, 'success', e.label || 'Takeoff', 'takeoff');
+    if (e.kind === 'landing') add(e.t, 'success', e.label || 'Landing', 'landing');
     if (e.kind === 'err') add(e.t, 'critical', e.label, 'err');
     if (e.kind === 'ev') add(e.t, 'info', e.label, 'ev');
   }
@@ -115,9 +115,22 @@ export function buildAlerts(log) {
     if (low > 0) for (const h of scan(B.t, B.rows, (k) => B.cols.Volt[k] < low, { minDur: 2, rearm: 30 })) add(B.t[h.k], 'warn', `Battery low: ${B.cols.Volt[h.k].toFixed(2)} V`, 'battery');
     if (crt > 0) for (const h of scan(B.t, B.rows, (k) => B.cols.Volt[k] < crt, { minDur: 2, rearm: 30 })) add(B.t[h.k], 'critical', `Battery CRITICAL: ${B.cols.Volt[h.k].toFixed(2)} V`, 'battery');
     if (B.cols.RemPct) {
-      for (const lvl of [30, 20, 10]) {
-        const k = B.cols.RemPct.findIndex((p) => p > 0 && p <= lvl);
-        if (k >= 0) add(B.t[k], lvl <= 10 ? 'critical' : 'warn', `Battery ${lvl}% remaining`, 'battery');
+      const crossed = new Set();
+      for (let k = 1; k < B.rows; k++) {
+        const prev = B.cols.RemPct[k - 1];
+        const cur = B.cols.RemPct[k];
+        if (prev <= 0 || cur <= 0) continue;
+        for (const lvl of [30, 20, 10]) {
+          if (!crossed.has(lvl) && prev > lvl && cur <= lvl) {
+            crossed.add(lvl);
+            add(B.t[k], lvl <= 10 ? 'critical' : 'warn', `Battery ${lvl}% remaining`, 'battery');
+          }
+        }
+      }
+      if (!crossed.size && B.rows > 0 && B.cols.RemPct[0] > 0 && B.cols.RemPct[0] <= 30) {
+        const init = B.cols.RemPct[0];
+        const lvl = init <= 10 ? 10 : init <= 20 ? 20 : 30;
+        add(B.t[0], lvl <= 10 ? 'critical' : 'warn', `Battery ${init.toFixed(0)}% remaining at start`, 'battery');
       }
     }
   }

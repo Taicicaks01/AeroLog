@@ -29,8 +29,8 @@ export const TOURS = {
       { target: T('timeline'), title: 'Timeline', body: 'Warna pita = flight mode. Klik atau drag di pita untuk memindahkan waktu replay. Scroll mouse = zoom, Shift+scroll = geser. Semua tab mengikuti waktu yang sama.' },
       { target: T('tl-controls'), title: 'Play / pause', body: '**Space** = play/pause, **← / →** = mundur/maju 5 s (tambah **Shift** untuk 30 s).' },
       { target: T('tl-right'), title: 'Zoom & kecepatan', body: '**＋ / －** zoom, **Fit** seluruh log, **Follow** timeline ikut kursor, **⌖ Lock** kursor diam di tengah, dan **SPEED** kecepatan putar ulang.' },
-      { target: T('compare'), title: 'Bandingkan log', body: '**+ Compare** menambah log kedua untuk ditumpuk (overlay) di tab Plot, dibandingkan di Params, dan dikumpulkan di tabel Step Response.' },
-      { target: T('tab-step'), title: 'Ekspor hasil', body: 'Hasil bisa diekspor untuk BAB IV:\n• **CSV** — tabel Step Response (mean ± SD), panel Plot, Summary, Data Raw.\n• **PNG gaya jurnal** — grafik Plot, Step Response, dan PID Terms.' },
+      { target: T('compare'), title: 'Bandingkan log', body: '**+ Compare** menambah log kedua untuk ditumpuk (overlay) di tab Plot (dilengkapi tombol **⚡ Auto** penyelarasan waktu), dibandingkan di Params, dan dikumpulkan lintas-log di tabel Step Response.' },
+      { target: T('tab-step'), title: 'Ekspor hasil & sesi', body: 'Hasil siap pakai untuk skripsi/jurnal:\n• **CSV & LaTeX (.tex)** — tabel Step Response, rekap per kondisi (Mean ± SD), Plot, Summary, Data Raw.\n• **PNG gaya jurnal** — grafik Plot, Step Response, Overlay Multi-Ulangan, PID Terms, FFT.\n• **Simpan sesi (`Ctrl+S`)** — menyimpan seluruh progres analisis ke `.aerolog.json`.' },
       { target: T('tab-help'), title: 'Bantuan per tab', body: 'Tombol **?** di sebelah tab aktif (atau **F1**) membuka panel bantuan: fungsi tab, langkah pakai, arti setiap kolom/metrik, dan contoh kasus.' },
       { target: T('help'), title: 'Menu Bantuan', body: '**Panduan analisis skripsi** (skenario A dan B sampai ekspor), **Tampilkan tour lagi**, dan **Pengaturan** (sakelar tour otomatis). Tour singkat juga muncul saat sebuah tab dibuka pertama kali.' },
     ],
@@ -45,14 +45,14 @@ export const TOURS = {
       { target: T('step-overview'), title: 'Overview', body: 'Pita biru = step terdeteksi, kuning = jendela aktif. **Drag** di grafik untuk memilih jendela manual (awal drag = waktu step).' },
       { target: T('step-window'), title: 'Jendela step', body: 'Respons dengan t = 0 di waktu step, penanda 10%/90%, puncak, dan settling. **+ Tambah ke tabel** menyimpan hasil, **PNG (jurnal)** mengekspor grafik.' },
       { target: T('step-metrics'), title: 'Metrik', body: 'Rise time, delay, peak time, overshoot, settling, galat tunak, serta indeks performa IAE/ISE/ITAE/RMSE/MAE untuk jendela aktif.' },
-      { target: T('step-results'), title: 'Tabel hasil', body: 'Kumpulkan beberapa ulangan; baris **Mean ± SD** (SD sampel, n − 1) muncul otomatis. **Export CSV** untuk Excel/Word.' },
+      { target: T('step-results'), title: 'Tabel hasil, Overlay & Rekap', body: 'Tabel tetap tersimpan walau Anda mengganti file log aktif. Tampilkan **Overlay Kurva Multi-Ulangan** (dengan pita Mean ± SD), lihat **Rekap per kondisi** otomatis (±15°/±25°), lalu ekspor ke **CSV**, **Rekap CSV**, atau **LaTeX (.tex)**.' },
     ],
   },
 
   'tab.plot': {
     title: 'Tour Plot',
     steps: [
-      { target: T('plot-source'), title: 'Sumber log', body: 'Bila ada log pembanding, pilih log sumber kolom dan atur **time offset** agar kedua log sejajar.' },
+      { target: T('plot-source'), title: 'Sumber log & Auto-sync', body: 'Bila ada log pembanding, pilih log sumber kolom dan klik **⚡ Auto** (atau isi **time offset**) agar kedua log sejajar ke waktu takeoff/mode.' },
       { target: T('plot-tree'), title: 'Daftar pesan & kolom', body: 'Klik nama pesan untuk membuka kolomnya, lalu klik kolom untuk menambahkannya ke **panel terpilih** (bingkai merah muda). Gunakan kotak cari untuk menyaring.' },
       { target: T('plot-toolbar'), title: 'Panel & preset', body: '**+ Panel kosong**, **Preset** (roll/pitch tracking, servo, baterai, …), **Reset zoom**, dan **⌖ Lock cursor** (grafik bergeser, garis waktu diam di tengah).' },
       { target: T('plot-panels'), title: 'Panel grafik', body: 'Drag = zoom (semua panel ikut), double-click = pindah waktu replay. Setiap panel punya tombol **CSV** dan **PNG** gaya jurnal; isi judul untuk ekspor.' },
@@ -90,11 +90,11 @@ export const TOURS = {
 export const HELP = {
   replay: {
     title: 'Replay 3D',
-    fungsi: 'Memutar ulang penerbangan di globe 3D: posisi dan sikap (attitude) pesawat, gerak aileron/elevator/rudder/propeller sesuai log, lintasan berwarna per flight mode, dan panel diagnostik.',
+    fungsi: 'Memutar ulang penerbangan di globe 3D: posisi dan sikap (attitude) pesawat, gerak aileron/elevator/rudder/propeller sesuai log, lintasan berwarna per flight mode, panel diagnostik, serta Mode 3D Bench / Rig Test otomatis bila log tidak memiliki GPS.',
     langkah: [
       'Tekan **Space** atau ▶ di timeline untuk memutar. Atur **SPEED** di kanan timeline.',
       'Pilih kamera: **Follow**, **Chase**, **Tail Cam**, **Bird View**, atau **Free**. Drag kiri = putar, scroll = zoom, drag kanan/tengah = tilt.',
-      'Klik mini-map untuk menukar peta 2D dan tampilan 3D.',
+      'Klik mini-map untuk menukar peta 2D dan tampilan 3D. Untuk log uji meja tanpa GPS, pesawat tetap tampil di atas garis kompas `N`.',
       'Buka **☰ Messages** untuk daftar notifikasi; klik baris untuk melompat ke waktu itu.',
     ],
     istilah: [
@@ -120,7 +120,7 @@ export const HELP = {
     istilah: [
       { k: 'Panel terpilih', en: 'selected panel', d: 'Tujuan kolom yang diklik di daftar kiri.' },
       { k: 'Lock cursor', en: 'locked cursor', d: 'Garis waktu diam di tengah, grafik bergeser saat play; lebar jendela 5–120 s.' },
-      { k: 'Time offset', en: 'time offset', d: 'Geseran waktu log pembanding (s) agar dua log sejajar.' },
+      { k: 'Time offset & ⚡ Auto', en: 'time offset / auto-align', d: 'Geseran waktu log pembanding (s); tombol ⚡ Auto menyelaraskan otomatis ke waktu takeoff atau mode closed-loop pertama.' },
       { k: 'PNG gaya jurnal', en: 'journal-style figure', d: 'Latar putih, sumbu berlabel, ukuran siap tempel ke dokumen.' },
     ],
     contoh: [
@@ -130,26 +130,26 @@ export const HELP = {
   },
   step: {
     title: 'Step Response',
-    fungsi: 'Menghitung karakteristik respons langkah (step response) roll/pitch dari setpoint dan sudut aktual, mengumpulkan hasil beberapa ulangan, dan mengekspor tabel (mean ± SD) ke CSV.',
+    fungsi: 'Menghitung metrik step response (Skenario A) & pemulihan gangguan MANUAL → FBWA (Skenario B), mendeteksi saturasi servo & chattering, menampilkan overlay kurva multi-ulangan/multi-log, serta mengekspor rekap Mean ± SD ke CSV dan LaTeX.',
     langkah: [
-      'Pilih **Sumbu** (Roll/Pitch, atau rate).',
-      'Periksa daftar **Step terdeteksi**; atur ambang deteksi bila step tidak ditemukan.',
-      'Klik sebuah step (atau drag di **Overview** untuk jendela manual).',
-      'Periksa grafik **Step window** dan metrik di kanan, lalu **+ Tambah ke tabel**. Atau **Analisis semua → tabel**.',
-      'Ulangi untuk setiap kondisi, lalu **Export CSV** dan **PNG (jurnal)**.',
+      'Pilih **Sumbu** (Roll/Pitch, atau rate). Bila membuka banyak log, pilih log aktif tanpa takut tabel hasil terhapus.',
+      'Untuk **Skenario A**, klik step di daftar **Step terdeteksi** atau **Analisis semua → tabel**. Untuk **Skenario B**, klik **Analisis pemulihan (MODE → FBWA)** → **Semua pemulihan → tabel**.',
+      'Aktifkan **Tampilkan grafik overlay** untuk menumpuk semua kurva ulangan/gain pada sumbu `τ = t − t_step` beserta pita **Mean ± SD**.',
+      'Periksa tabel **Rekapitulasi otomatis per kondisi uji** (±15°, ±25°), lalu ekspor ke **Export CSV**, **Rekap CSV**, **LaTeX (.tex)**, dan **PNG (jurnal)**.',
+      'Gunakan **Bantuan → Simpan sesi analisis (`Ctrl+S`)** untuk menyimpan seluruh tabel dan pengaturan ke file `.aerolog.json`.',
     ],
     istilah: [
       { k: 'Setpoint akhir', en: 'final setpoint, r_f', d: 'Median setpoint pada separuh akhir jendela.' },
-      { k: 'Δ', en: 'step size', d: 'r_f − y₀, dengan y₀ = rata-rata aktual selama pre-step.' },
+      { k: 'Δ respons', en: 'response amplitude, Δ', d: 'r_f − y₀, dengan y₀ = rata-rata aktual selama pre-step (pada Skenario B mencatat besar sudut gangguan awal).' },
       { k: 'Rise time', en: 'rise time, t_r', d: 'Waktu dari 10% ke 90% Δ.' },
       { k: 'Delay time', en: 'delay time, t_d', d: 'Waktu dari t = 0 sampai 50% Δ.' },
       { k: 'Peak time', en: 'peak time, t_p', d: 'Waktu dari t = 0 sampai puncak respons.' },
       { k: 'Overshoot', en: 'maximum overshoot, M_p', d: '(puncak − r_f)/Δ × 100%; 0 bila tidak melampaui.' },
-      { k: 'Settling time', en: 'settling time, t_s', d: 'Waktu sampai respons tetap di dalam pita ±band·|Δ| di sekitar r_f; "not settled" bila belum masuk pita.' },
-      { k: 'Galat tunak', en: 'steady-state error, e_ss', d: 'r_f − rata-rata aktual pada jendela akhir; e_ss% relatif terhadap besar perubahan setpoint.' },
+      { k: 'Settling time', en: 'settling time, t_s', d: 'Waktu sampai respons tetap di dalam pita ±max(band·|Δ|, pita minimum) di sekitar r_f.' },
+      { k: 'Galat tunak', en: 'steady-state error, e_ss', d: 'r_f − rata-rata aktual pada jendela e_ss; e_ss% hanya dihitung bila setpoint berubah ≥ 1° dan bukan Skenario B.' },
       { k: 'IAE / ISE / ITAE', en: 'integral of absolute / squared / time-weighted absolute error', d: '∫|e|dt, ∫e²dt, ∫t|e|dt sejak t = 0 sampai akhir jendela. Makin kecil makin baik.' },
-      { k: 'RMSE / MAE', en: 'root-mean-square / mean absolute error', d: 'Galat rata-rata dalam satuan sudut.' },
-      { k: 'Mean ± SD', en: 'mean ± sample standard deviation', d: 'Rata-rata dan simpangan baku sampel (n − 1) dari baris tabel.' },
+      { k: 'Chattering & Saturasi', en: 'chattering & servo saturation', d: 'SD selisih pulsa RCOU antarsampel (µs) pada jendela e_ss, serta persentase waktu RCOU menyentuh batas SERVOn_MIN/MAX.' },
+      { k: 'Mean ± SD', en: 'mean ± sample standard deviation', d: 'Rata-rata dan simpangan baku sampel (n − 1), otomatis dikelompokkan per kondisi uji.' },
     ],
     contoh: [
       { judul: 'Step roll +15°, 3 ulangan', isi: 'Sumbu Roll → Min amplitude 8° → klik 3 step +15° → **+ Tambah ke tabel** tiap step → baris Mean ± SD menjadi nilai untuk tabel BAB IV.' },
@@ -173,6 +173,7 @@ export const HELP = {
       { k: 'FF', en: 'feed-forward term', d: 'Langsung dari rate target, tanpa menunggu galat.' },
       { k: 'RMS', en: 'root mean square', d: 'Besar efektif suku pada rentang terpilih.' },
       { k: 'Share', en: 'RMS share', d: 'RMS suku / jumlah RMS semua suku — suku mana yang dominan.' },
+      { k: 'Saturasi & Windup', en: 'actuator saturation & integrator windup', d: 'Pita merah menandai RCOU dalam ±15 µs dari batas MIN/MAX; pita kuning menandai suku I menyentuh ≥95% IMAX.' },
     ],
     contoh: [
       { judul: 'Osilasi roll kecil terus-menerus', isi: 'Zoom ke bagian berosilasi. Bila suku **D** dan **P** sama-sama besar dan berlawanan fase, gain mungkin terlalu tinggi; periksa juga FFT.' },
@@ -180,12 +181,12 @@ export const HELP = {
   },
   fft: {
     title: 'FFT / Vibration',
-    fungsi: 'Menghitung spektrum amplitudo (Hann window) data gyro atau akselerometer untuk mencari frekuensi getaran dominan.',
+    fungsi: 'Menghitung spektrum amplitudo (Hann window) dan Spektrogram Waktu-Frekuensi (STFT) data gyro/akselerometer untuk mencari frekuensi getaran dominan (> 1 Hz) serta perubahannya terhadap waktu.',
     langkah: [
       'Centang sinyal yang ingin dianalisis (gyro/akselerometer per sumbu) di panel kiri.',
       'Pilih rentang: **Saat terbang**, **Seluruh log**, atau **Manual** (isi waktu awal–akhir).',
-      'Aktifkan **Sumbu Y logaritmik** bila puncak kecil tertutup puncak besar.',
-      'Baca frekuensi puncak, lalu **PNG (jurnal)** untuk ekspor grafik.',
+      'Baca frekuensi **Puncak dominan (> 1 Hz)** di panel kiri (komponen manuver lambat ≤ 1 Hz diabaikan otomatis).',
+      'Amati kartu **Spektrogram Waktu-Frekuensi (STFT)** di bawah: geser kursor untuk membaca `(t, f, amp)` atau klik untuk melompat ke waktu tersebut.',
     ],
     istilah: [
       { k: 'Spektrum amplitudo', en: 'amplitude spectrum', d: 'Besar komponen sinus per frekuensi.' },
@@ -209,8 +210,8 @@ export const HELP = {
     istilah: [
       { k: 'Laju sampling', en: 'sample rate', d: 'Jumlah sampel per detik; analisis kendali membutuhkan ≥ 50 Hz.' },
       { k: 'Dropout', en: 'dropout', d: 'Celah waktu antarsampel yang jauh lebih panjang dari biasanya.' },
-      { k: 'RMS galat tracking', en: 'RMS tracking error', d: 'Akar rata-rata kuadrat selisih setpoint dan aktual.' },
-      { k: 'Flight time', en: 'flight time', d: 'Lama terbang (bila `STAT.isFlying` tersedia).' },
+      { k: 'RMS galat tracking', en: 'RMS tracking error', d: 'Akar rata-rata kuadrat selisih setpoint dan aktual (tersedia untuk seluruh fase terbang dan khusus mode closed-loop).' },
+      { k: 'Flight time', en: 'flight time', d: 'Lama terbang dari `STAT.isFlying`, atau diestimasi otomatis dari ketinggian/kecepatan/throttle bila firmware tidak memiliki `STAT`.' },
     ],
     contoh: [
       { judul: 'Setelah uji terbang', isi: 'Buka log → Summary. Bila "laju ATT < 50 Hz" muncul, naikkan laju logging ATT di firmware sebelum terbang ulang.' },
@@ -248,8 +249,13 @@ export const STEP_TIPS = {
   maxTrans: 'Lama maksimum perpindahan setpoint dari plateau lama ke plateau baru.',
   window: 'Panjang maksimum jendela analisis setelah t = 0.',
   band: 'Lebar pita settling relatif terhadap |Δ| (±2% atau ±5%).',
+  minBand: 'Batas bawah lebar pita settling dalam satuan sudut (bawaan 1°, sehingga step kecil tetap memakai toleransi realistis ±1°).',
+  essWin: 'Durasi di akhir jendela untuk menghitung rata-rata galat tunak e_ss (kosongkan = 20% akhir jendela).',
   pre: 'Durasi sebelum t = 0 untuk menghitung nilai awal y₀ dan r₀ (rata-rata).',
-  onlyFlying: 'Hanya pakai step saat terbang (butuh STAT.isFlying; tanpa STAT semua step dipakai).',
+  onlyFlying: 'Hanya pakai step saat terbang (dari STAT.isFlying atau estimasi otomatis ketinggian/kecepatan/throttle).',
+  recovery: 'Deteksi otomatis semua perpindahan MODE MANUAL (0) → FBWA (5) untuk analisis pemulihan gangguan (Skenario B).',
+  chatCh: 'Kanal RCOU yang terhubung ke servo aileron/elevator (otomatis dibaca dari SERVOn_FUNCTION = 4 dan 19).',
+  chatSkip: 'Abaikan beberapa detik awal tiap segmen mode agar gerak transisi perubahan mode tidak ikut dihitung sebagai chattering.',
   analyzeAll: 'Hitung metrik semua step di daftar dan tambahkan ke tabel hasil.',
 };
 
@@ -287,22 +293,21 @@ export const GUIDE = {
       title: '3. Skenario B — pemulihan gangguan',
       lead: 'Setpoint tetap 0°. Pesawat disimpangkan di MANUAL, lalu mode dipindah ke FBWA. t = 0 = saat pesan `MODE` berpindah dari MANUAL (0) ke FBWA (5); nilai awal = simpangan aktual sebelum t = 0.',
       steps: [
-        { title: 'Temukan perpindahan mode', body: 'Di **Summary**, klik baris `Mode → FBWA` untuk melompat ke waktu perpindahan; catat waktunya.' },
-        { title: 'Pilih jendela', body: 'Di **Step Response**, drag pada *Overview* mulai tepat di waktu perpindahan sampai respons kembali tenang (mis. 4 s).' },
-        { title: 'Periksa dan simpan', body: 'Periksa grafik: aktual harus bergerak dari simpangan awal menuju 0°. Klik **+ Tambah ke tabel**. Ulangi untuk ulangan lain.' },
-        { title: 'Ekspor', body: '**Export CSV** untuk tabel, **PNG (jurnal)** untuk grafik pemulihan.' },
+        { title: 'Deteksi otomatis perpindahan mode', body: 'Di panel kiri **Step Response**, klik tombol **Analisis pemulihan (MODE → FBWA)**. Daftar seluruh transisi MANUAL → FBWA beserta sudut awal `y(t₀)` langsung muncul.' },
+        { title: 'Periksa & kumpulkan', body: 'Klik tiap baris untuk memeriksa kurva pemulihan menuju 0°, lalu klik **+ Tambah ke tabel** atau **Semua pemulihan → tabel**.' },
+        { title: 'Overlay & Rekap', body: 'Aktifkan **Tampilkan grafik overlay** untuk membandingkan konsistensi 3 ulangan, dan lihat tabel **Rekap per kondisi** di bawah tabel utama.' },
+        { title: 'Ekspor', body: '**Export CSV**, **Rekap CSV**, atau **LaTeX (.tex)** untuk tabel BAB IV, serta **PNG (jurnal)** untuk grafik.' },
       ],
       notes: [
-        'Untuk skenario B, e_ss% tidak terdefinisi (setpoint tidak berubah); gunakan e_ss dalam derajat.',
+        'Untuk skenario B, e_ss% otomatis dikosongkan (—) agar tidak terdistorsi jitter stik RC; laporkan e_ss dalam derajat dan Δ respons (°) sebagai sudut gangguan awal.',
       ],
     },
     {
-      title: '4. Ekspor & BAB IV',
+      title: '4. Ekspor, Sesi & BAB IV',
       steps: [
-        { title: 'Tabel', body: 'CSV Step Response berisi satu baris per ulangan, lalu baris MEAN dan STD. Kolom terakhir header mencatat pengaturan (band) agar bisa dilaporkan di BAB III.' },
-        { title: 'Grafik respons', body: '**PNG (jurnal)** di Step Response: sumbu waktu sejak step, setpoint dan aktual, garis pita settling.' },
-        { title: 'Grafik lain', body: 'Tab **Plot** → preset atau kolom pilihan → isi judul → **PNG** / **CSV** per panel. Tab **PID Terms** → **PNG** per grafik.' },
-        { title: 'Arsip', body: 'Simpan file `.BIN`, CSV, dan PNG dalam satu folder per kondisi uji agar mudah ditelusuri saat revisi.' },
+        { title: 'Rekap CSV & LaTeX', body: 'Selain **Export CSV** lengkap, tombol **Rekap CSV** dan **LaTeX (.tex)** langsung mengekspor tabel Mean ± SD per kondisi uji (Log × Skenario × Sumbu × Amplitudo).' },
+        { title: 'Grafik respons & overlay', body: '**PNG (jurnal)** mengekspor satu respons step; **PNG Overlay (jurnal)** mengekspor tumpukan beberapa ulangan/gain sekaligus dengan pita Mean ± SD.' },
+        { title: 'Simpan sesi analisis', body: 'Tekan `Ctrl+S` (**Bantuan → Simpan sesi analisis**) untuk menyimpan file `.aerolog.json` berisi seluruh tabel hasil, pilihan jendela, offset log, dan panel plot agar mudah dibuka kembali saat revisi.' },
       ],
     },
   ],

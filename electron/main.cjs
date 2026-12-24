@@ -41,7 +41,7 @@ app.whenReady().then(() => {
     const { pathname } = new URL(req.url);
     const rel = decodeURIComponent(pathname).replace(/^\/+/, '');
     const full = path.normalize(path.join(DIST, rel || 'index.html'));
-    if (!full.startsWith(DIST)) return new Response('forbidden', { status: 403 });
+    if (full !== DIST && !full.startsWith(DIST + path.sep)) return new Response('forbidden', { status: 403 });
     return net.fetch(pathToFileURL(full).toString());
   });
 
@@ -49,6 +49,9 @@ app.whenReady().then(() => {
     { label: 'File', submenu: [
       { label: 'Buka Log…', accelerator: 'CmdOrCtrl+O', click: () => win.webContents.send('menu', 'open') },
       { label: 'Tambah Log untuk Perbandingan…', accelerator: 'CmdOrCtrl+Shift+O', click: () => win.webContents.send('menu', 'add') },
+      { type: 'separator' },
+      { label: 'Simpan Sesi Analisis…', accelerator: 'CmdOrCtrl+S', click: () => win.webContents.send('menu', 'save-session') },
+      { label: 'Muat Sesi Analisis…', click: () => win.webContents.send('menu', 'load-session') },
       { type: 'separator' }, { role: 'quit', label: 'Keluar' } ] },
     { label: 'View', submenu: [ { role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' } ] },
     { label: 'Help', submenu: [
@@ -84,4 +87,11 @@ ipcMain.handle('save-file', async (_e, { defaultName, data, filters }) => {
   if (r.canceled || !r.filePath) return null;
   await fs.writeFile(r.filePath, typeof data === 'string' ? data : Buffer.from(data));
   return r.filePath;
+});
+
+ipcMain.handle('open-text', async (_e, { title, filters }) => {
+  const r = await dialog.showOpenDialog(win, { title: title || 'Buka file', properties: ['openFile'], filters });
+  if (r.canceled || !r.filePaths.length) return null;
+  const p = r.filePaths[0];
+  return { name: path.basename(p), path: p, text: await fs.readFile(p, 'utf8') };
 });

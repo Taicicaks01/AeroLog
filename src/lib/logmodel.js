@@ -83,8 +83,11 @@ export class FlightLog {
     this.modes = this.#buildModes();
     this.path = this.#buildPath();
     this.mission = this.#buildMission();
-    this.events = this.#buildEvents();
     this.controlSource = this.#buildControls();
+    const flyInfo = buildFlightSegments(this);
+    this.flySegments = flyInfo.segments;
+    this.flySource = flyInfo.source;
+    this.events = this.#buildEvents();
     this.tail = [...Array(16)].some((_, n) => [79, 80].includes(this.param(`SERVO${n + 1}_FUNCTION`))) ? 'vtail' : 'ttail';
   }
 
@@ -233,8 +236,21 @@ export class FlightLog {
     const O = this.types.ORGN;
     let homeAlt = alt[0];
     let home = { lat: lat[0], lng: lng[0] };
-    if (O && O.rows) { homeAlt = O.cols.Alt[0]; home = { lat: O.cols.Lat[0], lng: O.cols.Lng[0] }; }
-    const rel = alt.map((a) => a - homeAlt);
+    if (O && O.rows) {
+      home = { lat: O.cols.Lat[0], lng: O.cols.Lng[0] };
+      if (Math.abs(alt[0] - O.cols.Alt[0]) < 50) homeAlt = O.cols.Alt[0];
+    }
+    let rel;
+    if (src === 'POS' && T.cols.RelHomeAlt) {
+      rel = [];
+      for (let k = 0; k < T.rows; k++) {
+        const la = T.cols.Lat[k]; const lo = T.cols.Lng[k];
+        if (!la || !lo || Math.abs(la) > 90) continue;
+        rel.push(T.cols.RelHomeAlt[k]);
+      }
+    } else {
+      rel = alt.map((a) => a - homeAlt);
+    }
     return { src, t: Float64Array.from(t), lat: Float64Array.from(lat), lng: Float64Array.from(lng), alt: Float64Array.from(alt), rel: Float64Array.from(rel), home, homeAlt };
   }
 
@@ -256,13 +272,18 @@ export class FlightLog {
 
   #buildEvents() {
     const ev = [];
-    const S = this.types.STAT;
-    if (S && S.cols.isFlying) {
+    if (this.flySource === 'STAT') {
+      const S = this.types.STAT;
       let prev = 0;
       for (let k = 0; k < S.rows; k++) {
         const f = S.cols.isFlying[k];
         if (f !== prev) ev.push({ t: S.t[k], label: f ? 'Takeoff' : 'Landing', kind: f ? 'takeoff' : 'landing' });
         prev = f;
+      }
+    } else if (this.flySource === 'estimasi') {
+      for (const [a, b] of this.flySegments) {
+        ev.push({ t: a, label: 'Takeoff (estimasi)', kind: 'takeoff', estimated: true });
+        if (b < this.duration - 0.5) ev.push({ t: b, label: 'Landing (estimasi)', kind: 'landing', estimated: true });
       }
     }
     if (this.path) {
@@ -298,7 +319,17 @@ export class FlightLog {
   isFlying(time) {
     const S = this.types.STAT;
     if (S && S.cols.isFlying) return !!S.cols.isFlying[idxAt(S.t, time)];
+    if (this.flySource === 'estimasi') return this.flySegments.some(([a, b]) => time >= a && time <= b);
     return undefined;
+  }
+
+  /** Titik jangkar waktu untuk auto-align perbandingan antar-log (takeoff → mode non-MANUAL → 0). */
+  syncAnchor() {
+    const tk = this.events.find((e) => e.kind === 'takeoff');
+    if (tk) return { t: tk.t, reason: tk.estimated ? 'Takeoff (estimasi)' : 'Takeoff' };
+    const cl = this.modes.find((m, i) => i > 0 && m.name !== 'MANUAL');
+    if (cl) return { t: cl.t0, reason: `Mode → ${cl.name}` };
+    return { t: 0, reason: 'Awal log' };
   }
 
   /** Daftar teks MSG */
@@ -309,4 +340,84 @@ export class FlightLog {
     for (let k = 0; k < M.rows; k++) r.push({ t: M.t[k], text: M.cols.Message[k] });
     return r;
   }
+}
+
+/**
+ * Deteksi segmen terbang [[t0, t1], ...]:
+ * 1) Dari STAT.isFlying bila tersedia (standar ArduPilot).
+ * 2) Estimasi otomatis untuk firmware kustom tanpa STAT (mis. ESP32-S3 FC) berdasarkan
+ *    kombinasi ketinggian relatif (BARO / POS / GPS), ground/airspeed, dan bukaan throttle.
+ */
+export function buildFlightSegments(log) {
+  const S = log.types?.STAT;
+  if (S && S.cols?.isFlying) {
+    const segs = [];
+    let start = null;
+    for (let k = 0; k < S.rows; k++) {
+      const f = !!S.cols.isFlying[k];
+      if (f && start === null) start = S.t[k];
+      else if (!f && start !== null) { segs.push([start, S.t[k]]); start = null; }
+    }
+    if (start !== null) segs.push([start, log.duration]);
+    return { segments: segs, source: 'STAT' };
+  }
+
+  const D = log.duration || 0;
+  if (D < 3) return { segments: [], source: 'none' };
+  const hasBaro = log.has('BARO', 'Alt');
+  const hasPath = !!log.path;
+  const hasGpsSpd = log.has('GPS', 'Spd');
+  const hasArsp = log.has('ARSP', 'Airspeed') || log.has('CTUN', 'As');
+  const hasKinematics = hasBaro || hasPath || hasGpsSpd || hasArsp;
+  const hasRcouThr = log.has('RCOU', 'C3') || (log.controlSource?.kind === 'RCOU' && !!log.controlSource.ch?.thr);
+  const hasThr = hasRcouThr || log.controlSource?.kind === 'AETR' || log.has('CTUN', 'ThO');
+  if (!hasKinematics && !hasThr) return { segments: [], source: 'none' };
+
+  // Baseline ketinggian tanah dari 1 detik awal data BARO
+  let baroBase = 0;
+  if (hasBaro) {
+    const B = log.type('BARO');
+    const init = [];
+    for (let k = 0; k < B.rows && B.t[k] <= B.t[0] + 1.5; k++) if (Number.isFinite(B.cols.Alt[k])) init.push(B.cols.Alt[k]);
+    init.sort((a, b) => a - b);
+    baroBase = init.length ? init[init.length >> 1] : (B.cols.Alt[0] || 0);
+  }
+
+  const dt = 0.25;
+  const segs = [];
+  let flying = false;
+  let candStart = null;
+  let lastAir = -Infinity;
+  let segStart = 0;
+
+  for (let t = 0; t <= D; t += dt) {
+    const altRel = hasPath ? log.position(t)?.rel : hasBaro ? log.at('BARO', 'Alt', t) - baroBase : NaN;
+    const spd = hasArsp ? (log.has('ARSP', 'Airspeed') ? log.at('ARSP', 'Airspeed', t) : log.at('CTUN', 'As', t)) : hasGpsSpd ? log.at('GPS', 'Spd', t) : NaN;
+    let thr = log.controls ? log.controls(t).thr : 0;
+    if (!thr && log.has('RCOU', 'C3')) thr = Math.max(0, (log.at('RCOU', 'C3', t) - 1100) / 800);
+
+    const altAir = Number.isFinite(altRel) && altRel > 3.0;
+    const spdAir = Number.isFinite(spd) && spd > 3.5;
+    const thrAir = Number.isFinite(thr) && thr > 0.22;
+    const airborne = hasKinematics ? (altAir || spdAir || (thrAir && (!Number.isFinite(altRel) || altRel > 1.0))) : thrAir;
+
+    if (!flying) {
+      // Untuk takeoff butuh dorongan throttle atau kenaikan nyata ketinggian/kecepatan selama >= 2.0 s
+      const launch = hasKinematics ? ((altAir || spdAir) && (thrAir || !hasThr || altRel > 5 || spd > 5)) : thrAir;
+      if (launch) {
+        if (candStart === null) candStart = t;
+        if (t - candStart >= 2.0) { flying = true; segStart = candStart; lastAir = t; candStart = null; }
+      } else {
+        candStart = null;
+      }
+    } else {
+      if (airborne) lastAir = t;
+      else if (t - lastAir >= 3.0) {
+        segs.push([segStart, lastAir]);
+        flying = false;
+      }
+    }
+  }
+  if (flying) segs.push([segStart, D]);
+  return { segments: segs, source: segs.length ? 'estimasi' : 'none' };
 }

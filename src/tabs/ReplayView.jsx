@@ -261,7 +261,7 @@ export default function ReplayView({ log, active = true, ui, setUi }) {
         {showLog && <MessageLog log={log} onClose={() => set({ showLog: false })} />}
         {!swap && <div className="cam-hint glass">{CAMS.find((c) => c[0] === cam)?.[2]}</div>}
         {!swap && <ControlHud log={log} defl={ui.defl ?? 1} setDefl={(k) => set({ defl: k })} />}
-        {!log.path && <div className="event-toast glass">Log ini tidak punya data posisi (POS/GPS)</div>}
+        {!log.path && <div className="event-toast glass">Mode Bench / Rig Test 3D — tanpa GPS (sikap ATT &amp; servo tetap dianimasikan)</div>}
       </section>
       <DiagnosticsPanel log={log} />
     </div>

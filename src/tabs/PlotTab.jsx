@@ -1,6 +1,6 @@
 // Plot bebas: pilih pesan/kolom apa saja dari log, beberapa panel tersinkron,
 // overlay antar-log (perbandingan), ekspor CSV dan PNG gaya jurnal.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Chart, { PALETTE, exportJournalPng } from '../components/Chart.jsx';
 import { alignSeries } from '../lib/analysis.js';
 import { unitLabel } from '../lib/logmodel.js';
@@ -74,8 +74,12 @@ function Panel({ panel, logs, selected, onSelect, onChange, onRemove, register, 
   );
 }
 
-export default function PlotTab({ log, logs }) {
-  const [panels, setPanels] = useState(() => [newPanel([{ logId: log.id, msg: 'ATT', field: 'DesRoll' }, { logId: log.id, msg: 'ATT', field: 'Roll' }]), newPanel([{ logId: log.id, msg: 'ATT', field: 'DesPitch' }, { logId: log.id, msg: 'ATT', field: 'Pitch' }])]);
+export default function PlotTab({ log, logs, registerSession }) {
+  const defaultPanels = (id) => [
+    newPanel([{ logId: id, msg: 'ATT', field: 'DesRoll' }, { logId: id, msg: 'ATT', field: 'Roll' }]),
+    newPanel([{ logId: id, msg: 'ATT', field: 'DesPitch' }, { logId: id, msg: 'ATT', field: 'Pitch' }]),
+  ];
+  const [panels, setPanels] = useState(() => defaultPanels(log.id));
   const [sel, setSel] = useState(panels[0].id);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState({ ATT: true });
@@ -83,6 +87,61 @@ export default function PlotTab({ log, logs }) {
   const [, force] = useState(0);
   const [lockW, setLockW] = useState(0); // 0 = mati; >0 = lebar jendela (s) dengan garis waktu diam di tengah
   const L = logs.find((l) => l.id === treeLog) ?? log;
+
+  // Bila file log lama ditutup/diganti seluruhnya sehingga semua panel kehilangan sumber log, arahkan ke log aktif
+  useEffect(() => {
+    setTreeLog((cur) => (logs.some((l) => l.id === cur) ? cur : log.id));
+    setPanels((ps) => {
+      const hasValid = ps.some((p) => p.series.some((s) => logs.some((l) => l.id === s.logId)));
+      if (hasValid || ps.every((p) => p.series.length === 0)) return ps;
+      const fresh = defaultPanels(log.id);
+      setSel(fresh[0].id);
+      return fresh;
+    });
+  }, [log.id, logs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Registrasi hook Simpan / Muat Sesi (.aerolog.json)
+  useEffect(() => {
+    if (!registerSession) return undefined;
+    registerSession('plot', {
+      getState: () => ({
+        lockW,
+        panels: panels.map((p) => ({
+          title: p.title,
+          series: p.series.map((s) => ({
+            msg: s.msg,
+            field: s.field,
+            logName: logs.find((l) => l.id === s.logId)?.name ?? log.name,
+          })),
+        })),
+      }),
+      setState: (st) => {
+        if (!st) return;
+        if (st.lockW !== undefined) setLockW(st.lockW);
+        if (Array.isArray(st.panels) && st.panels.length) {
+          const restored = st.panels.map((p) => {
+            const np = newPanel((p.series || []).map((s) => {
+              const target = logs.find((l) => l.name === s.logName) ?? log;
+              return { logId: target.id, msg: s.msg, field: s.field };
+            }));
+            np.title = p.title || '';
+            return np;
+          });
+          setPanels(restored);
+          setSel(restored[0].id);
+        }
+      },
+    });
+    return () => registerSession('plot', null);
+  });
+
+  const autoSyncOffset = () => {
+    if (L.id === log.id) { L.timeOffset = 0; force((x) => x + 1); return; }
+    const refA = log.syncAnchor();
+    const curA = L.syncAnchor();
+    L.timeOffset = +(curA.t - refA.t).toFixed(2);
+    force((x) => x + 1);
+  };
 
   // sinkronisasi zoom sumbu-x antar panel
   const plots = useRef(new Set());
@@ -119,7 +178,12 @@ export default function PlotTab({ log, logs }) {
         {logs.length > 1 && (
           <div className="field" style={{ marginBottom: 8 }} data-tour="plot-source">Sumber log
             <select value={L.id} onChange={(e) => setTreeLog(+e.target.value)}>{logs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
-            <span>Time offset (s) <input type="number" step="0.1" value={L.timeOffset} onChange={(e) => { L.timeOffset = +e.target.value || 0; force((x) => x + 1); }} /></span>
+            <span>Time offset (s)</span>
+            <div className="row" style={{ gap: 4 }}>
+              <input type="number" step="0.1" value={L.timeOffset} onChange={(e) => { L.timeOffset = +e.target.value || 0; force((x) => x + 1); }} />
+              <button className="btn small" onClick={autoSyncOffset} disabled={L.id === log.id} title="Selaraskan otomatis ke waktu Takeoff / perubahan mode closed-loop pertama log utama">⚡ Auto</button>
+              <button className="btn small" onClick={() => { L.timeOffset = 0; force((x) => x + 1); }} disabled={!L.timeOffset} title="Reset offset ke 0">0</button>
+            </div>
           </div>
         )}
         <div data-tour="plot-tree">

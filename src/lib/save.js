@@ -25,3 +25,24 @@ export function toCsv(header, rows) {
 
 export const csvFilter = [{ name: 'CSV', extensions: ['csv'] }];
 export const pngFilter = [{ name: 'PNG', extensions: ['png'] }];
+export const jsonFilter = [{ name: 'AeroLog Session', extensions: ['json'] }];
+export const texFilter = [{ name: 'LaTeX Table', extensions: ['tex'] }];
+
+/** Buka file teks (mis. sesi analisis .aerolog.json) baik di Electron maupun browser. */
+export async function openTextFile(title = 'Buka sesi analisis', filters = jsonFilter) {
+  if (window.desktop?.openText) {
+    return window.desktop.openText({ title, filters });
+  }
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      const f = inp.files?.[0];
+      if (!f) { resolve(null); return; }
+      resolve({ name: f.name, text: await f.text() });
+    };
+    inp.oncancel = () => resolve(null);
+    inp.click();
+  });
+}

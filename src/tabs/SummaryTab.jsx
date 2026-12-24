@@ -20,27 +20,48 @@ function dist(P, t0, t1) {
 
 export default function SummaryTab({ log, logs, onRemove, onActivate }) {
   const s = useMemo(() => {
-    const tk = log.events.find((e) => e.kind === 'takeoff')?.t;
-    const ld = [...log.events].reverse().find((e) => e.kind === 'landing')?.t;
-    const fly = tk !== undefined ? [tk, ld ?? log.duration] : [0, log.duration];
+    const segs = log.flySegments?.length ? log.flySegments : null;
+    const fly = segs ? [segs[0][0], segs[segs.length - 1][1]] : [0, log.duration];
+    const flightTime = segs ? segs.reduce((acc, [a, b]) => acc + (b - a), 0) : null;
     const S = (m, f, a = -Infinity, b = Infinity) => (log.has(m, f) ? stats(log.series(m, f), a, b) : null);
-    const fw = log.types.VER?.cols.FWS?.[0] ?? log.textMessages().find((m) => /Ardu|PX4|V\d/.test(m.text))?.text ?? '—';
+    const fw = log.types.VER?.cols.FWS?.[0] ?? log.textMessages().find((m) => /Ardu|PX4|ESP32|V\d/i.test(m.text))?.text ?? '—';
+    const clSegs = log.modes.filter((m) => m.name !== 'MANUAL');
+    const errStats = (desField, actField, onlyClosedLoop = false) => {
+      if (!log.has('ATT', actField) || !log.has('ATT', desField)) return null;
+      const r = log.series('ATT', desField);
+      const y = log.series('ATT', actField);
+      const n = Math.min(r.v.length, y.v.length);
+      if (onlyClosedLoop) {
+        if (!clSegs.length) return null;
+        const tArr = []; const vArr = [];
+        for (let i = 0; i < n; i++) {
+          const ti = r.t[i];
+          if (ti < fly[0] || ti > fly[1]) continue;
+          if (clSegs.some((m) => ti >= m.t0 && ti <= m.t1)) { tArr.push(ti); vArr.push(r.v[i] - y.v[i]); }
+        }
+        return tArr.length ? stats({ t: Float64Array.from(tArr), v: Float64Array.from(vArr) }) : null;
+      }
+      const e = { t: r.t.subarray(0, n), v: Float64Array.from({ length: n }, (_, i) => r.v[i] - y.v[i]) };
+      return stats(e, ...fly);
+    };
     return {
-      fw, fly, flightTime: tk !== undefined ? fly[1] - fly[0] : null,
+      fw, fly, flightTime, flyEst: log.flySource === 'estimasi',
       distance: log.path ? dist(log.path, ...fly) : null,
-      alt: log.path ? stats({ t: log.path.t, v: log.path.rel }) : null,
-      gs: S('GPS', 'Spd', ...fly), as: S('CTUN', 'As', ...fly),
+      alt: log.path ? stats({ t: log.path.t, v: log.path.rel }) : (log.has('BARO', 'Alt') ? (() => { const b = log.series('BARO', 'Alt'); const b0 = b.v[0] || 0; return stats({ t: b.t, v: Float64Array.from(b.v, (x) => x - b0) }); })() : null),
+      gs: S('GPS', 'Spd', ...fly), as: log.has('ARSP', 'Airspeed') ? S('ARSP', 'Airspeed', ...fly) : S('CTUN', 'As', ...fly),
       volt: S('BAT', 'Volt'), curr: S('BAT', 'Curr'), mah: log.has('BAT', 'CurrTot') ? stats(log.series('BAT', 'CurrTot')).max : null,
       vx: S('VIBE', 'VibeX', ...fly), vy: S('VIBE', 'VibeY', ...fly), vz: S('VIBE', 'VibeZ', ...fly), clip: S('VIBE', 'Clip'),
       sats: S('GPS', 'NSats'), hdop: S('GPS', 'HDop'),
-      rollErr: log.has('ATT', 'Roll') ? (() => { const r = log.series('ATT', 'DesRoll'); const y = log.series('ATT', 'Roll'); const e = { t: r.t, v: Float64Array.from(r.v, (v, i) => v - y.v[i]) }; return stats(e, ...fly); })() : null,
-      pitchErr: log.has('ATT', 'Pitch') ? (() => { const r = log.series('ATT', 'DesPitch'); const y = log.series('ATT', 'Pitch'); const e = { t: r.t, v: Float64Array.from(r.v, (v, i) => v - y.v[i]) }; return stats(e, ...fly); })() : null,
+      rollErr: errStats('DesRoll', 'Roll', false),
+      pitchErr: errStats('DesPitch', 'Pitch', false),
+      rollErrCl: errStats('DesRoll', 'Roll', true),
+      pitchErrCl: errStats('DesPitch', 'Pitch', true),
     };
   }, [log]);
 
   const rows = [
     ['File', log.name], ['Firmware', s.fw], ['Vehicle', log.vehicle], ['Log duration', fmtTime(log.duration)],
-    ['Flight time (takeoff→landing)', s.flightTime != null ? `${fmtTime(s.flightTime)} (${fmt(s.flightTime, 1)} s)` : '—'],
+    [`Flight time${s.flyEst ? ' (estimasi otomatis)' : ' (takeoff→landing)'}`, s.flightTime != null ? `${fmtTime(s.flightTime)} (${fmt(s.flightTime, 1)} s)` : '—'],
     ['Distance flown', s.distance != null ? `${fmt(s.distance, 0)} m` : '—'],
     ['Max altitude (rel. home)', s.alt ? `${fmt(s.alt.max, 1)} m` : '—'],
     ['Groundspeed mean / max', s.gs ? `${fmt(s.gs.mean, 1)} / ${fmt(s.gs.max, 1)} m/s` : '—'],
@@ -54,6 +75,10 @@ export default function SummaryTab({ log, logs, onRemove, onActivate }) {
     ['GPS sats min / HDOP max', s.sats ? `${fmt(s.sats.min, 0)} / ${fmt(s.hdop?.max, 2)}` : '—'],
     ['Roll tracking error RMS (terbang)', s.rollErr ? `${fmt(s.rollErr.rms, 2)}°` : '—'],
     ['Pitch tracking error RMS (terbang)', s.pitchErr ? `${fmt(s.pitchErr.rms, 2)}°` : '—'],
+    ...(s.rollErrCl || s.pitchErrCl ? [
+      ['Roll tracking error RMS (closed-loop)', s.rollErrCl ? `${fmt(s.rollErrCl.rms, 2)}°` : '—'],
+      ['Pitch tracking error RMS (closed-loop)', s.pitchErrCl ? `${fmt(s.pitchErrCl.rms, 2)}°` : '—'],
+    ] : []),
   ];
   const ready = useMemo(() => checkReadiness(log), [log]);
   const ICON = { ok: '✅', warn: '⚠️', fail: '❌', info: 'ℹ️' };

@@ -1,5 +1,5 @@
 // Data mentah per pesan + ekspor CSV (satu pesan, atau semua pesan sekaligus).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { clock } from '../lib/clock.js';
 import { unitLabel } from '../lib/logmodel.js';
 import { saveFile, toCsv, csvFilter } from '../lib/save.js';
@@ -17,7 +17,11 @@ export default function DataTab({ log }) {
   const list = log.messageList();
   const [name, setName] = useState(list.find((T) => T.name === 'ATT')?.name ?? list[0]?.name);
   const [page, setPage] = useState(0);
-  const T = log.types[name];
+  useEffect(() => {
+    setPage(0);
+    if (!log.types[name]) setName(list.find((M) => M.name === 'ATT')?.name ?? list[0]?.name);
+  }, [log.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const T = log.types[name] ?? list[0];
   const pages = T ? Math.ceil(T.rows / PAGE) : 0;
   const start = page * PAGE;
 

@@ -84,34 +84,43 @@ export default function Viewer3D({ log, camMode, tail = 'auto', active = true, d
     if (v && !v.isDestroyed()) v.useDefaultRenderLoop = active;
   }, [active]);
 
-  // entitas untuk log aktif
+  // entitas untuk log aktif (mendukung baik penerbangan ber-GPS maupun mode Bench / Rig Test tanpa GPS)
   useEffect(() => {
     const Cesium = C();
     const viewer = viewerRef.current;
-    if (!Cesium || !viewer || !log.path) return undefined;
+    if (!Cesium || !viewer) return undefined;
     const { Cartesian3, Quaternion, Math: CMath } = Cesium;
     viewer.trackedEntity = undefined;
     viewer.entities.removeAll();
     const P = log.path;
-    const cart = (k) => Cartesian3.fromDegrees(P.lng[k], P.lat[k], Math.max(0, P.rel[k]) + GROUND);
-
-    // ---- lintasan per segmen mode ----
-    const stride = Math.max(1, Math.floor(P.t.length / 6000));
-    for (const seg of log.modes.length ? log.modes : [{ t0: 0, t1: log.duration, name: 'PATH' }]) {
-      const pts = [];
-      for (let k = 0; k < P.t.length; k += stride) if (P.t[k] >= seg.t0 && P.t[k] <= seg.t1) pts.push(cart(k));
-      if (pts.length < 2) continue;
-      viewer.entities.add({ polyline: { positions: pts, width: 3, material: Cesium.Color.fromCssColorString(modeColor(seg.name)) } });
-    }
+    const BENCH = { lat: -8.116, lng: 115.088, rel: 12 };
     const shadow = [];
-    for (let k = 0; k < P.t.length; k += stride * 2) shadow.push(Cartesian3.fromDegrees(P.lng[k], P.lat[k], 0.05));
-    if (shadow.length > 1) viewer.entities.add({ polyline: { positions: shadow, width: 1.5, material: Cesium.Color.BLACK.withAlpha(0.35) } });
-    viewer.entities.add({ position: Cartesian3.fromDegrees(P.home.lng, P.home.lat, 0.2), point: { pixelSize: 10, color: Cesium.Color.LIME, outlineColor: Cesium.Color.BLACK, outlineWidth: 2 }, label: { text: 'H', font: 'bold 14px sans-serif', pixelOffset: new Cesium.Cartesian2(0, -16), fillColor: Cesium.Color.WHITE, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE } });
-    const wps = log.mission.filter((m) => m.lat && m.lng && m.num > 0);
-    if (wps.length) {
-      const wpPos = wps.map((w) => Cartesian3.fromDegrees(w.lng, w.lat, Math.max(0, w.alt) + GROUND));
-      viewer.entities.add({ polyline: { positions: wpPos, width: 2, material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.WHITE.withAlpha(0.8), dashLength: 12 }) } });
-      wps.forEach((w, i) => viewer.entities.add({ position: wpPos[i], point: { pixelSize: 9, color: Cesium.Color.RED, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }, label: { text: `WP ${w.num}`, font: '13px sans-serif', pixelOffset: new Cesium.Cartesian2(0, -18), fillColor: Cesium.Color.WHITE, style: Cesium.LabelStyle.FILL_AND_OUTLINE, outlineWidth: 3 } }));
+
+    if (P) {
+      const cart = (k) => Cartesian3.fromDegrees(P.lng[k], P.lat[k], Math.max(0, P.rel[k]) + GROUND);
+      // ---- lintasan per segmen mode ----
+      const stride = Math.max(1, Math.floor(P.t.length / 6000));
+      for (const seg of log.modes.length ? log.modes : [{ t0: 0, t1: log.duration, name: 'PATH' }]) {
+        const pts = [];
+        for (let k = 0; k < P.t.length; k += stride) if (P.t[k] >= seg.t0 && P.t[k] <= seg.t1) pts.push(cart(k));
+        if (pts.length < 2) continue;
+        viewer.entities.add({ polyline: { positions: pts, width: 3, material: Cesium.Color.fromCssColorString(modeColor(seg.name)) } });
+      }
+      for (let k = 0; k < P.t.length; k += stride * 2) shadow.push(Cartesian3.fromDegrees(P.lng[k], P.lat[k], 0.05));
+      if (shadow.length > 1) viewer.entities.add({ polyline: { positions: shadow, width: 1.5, material: Cesium.Color.BLACK.withAlpha(0.35) } });
+      viewer.entities.add({ position: Cartesian3.fromDegrees(P.home.lng, P.home.lat, 0.2), point: { pixelSize: 10, color: Cesium.Color.LIME, outlineColor: Cesium.Color.BLACK, outlineWidth: 2 }, label: { text: 'H', font: 'bold 14px sans-serif', pixelOffset: new Cesium.Cartesian2(0, -16), fillColor: Cesium.Color.WHITE, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE } });
+      const wps = log.mission.filter((m) => m.lat && m.lng && m.num > 0);
+      if (wps.length) {
+        const wpPos = wps.map((w) => Cartesian3.fromDegrees(w.lng, w.lat, Math.max(0, w.alt) + GROUND));
+        viewer.entities.add({ polyline: { positions: wpPos, width: 2, material: new Cesium.PolylineDashMaterialProperty({ color: Cesium.Color.WHITE.withAlpha(0.8), dashLength: 12 }) } });
+        wps.forEach((w, i) => viewer.entities.add({ position: wpPos[i], point: { pixelSize: 9, color: Cesium.Color.RED, outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }, label: { text: `WP ${w.num}`, font: '13px sans-serif', pixelOffset: new Cesium.Cartesian2(0, -18), fillColor: Cesium.Color.WHITE, style: Cesium.LabelStyle.FILL_AND_OUTLINE, outlineWidth: 3 } }));
+      }
+    } else {
+      // Mode Bench / Rig Test 3D: sumbu acuan Utara–Selatan & Barat–Timur di bawah pesawat agar perubahan yaw/roll/pitch jelas
+      const d = 0.00012;
+      viewer.entities.add({ polyline: { positions: [Cartesian3.fromDegrees(BENCH.lng, BENCH.lat - d, GROUND), Cartesian3.fromDegrees(BENCH.lng, BENCH.lat + d, GROUND)], width: 2, material: Cesium.Color.CYAN.withAlpha(0.55) } });
+      viewer.entities.add({ polyline: { positions: [Cartesian3.fromDegrees(BENCH.lng - d, BENCH.lat, GROUND), Cartesian3.fromDegrees(BENCH.lng + d, BENCH.lat, GROUND)], width: 2, material: Cesium.Color.WHITE.withAlpha(0.35) } });
+      viewer.entities.add({ position: Cartesian3.fromDegrees(BENCH.lng, BENCH.lat + d, GROUND), label: { text: 'N', font: 'bold 13px sans-serif', fillColor: Cesium.Color.CYAN, style: Cesium.LabelStyle.FILL_AND_OUTLINE, outlineWidth: 2 } });
     }
 
     // ---- state pesawat, dihitung SEKALI per nilai waktu (entitas & kamera memakai state yang sama → tidak jitter) ----
@@ -121,7 +130,7 @@ export default function Viewer3D({ log, camMode, tail = 'auto', active = true, d
       const t = clock.get().t;
       if (t === S.t && !window.__ctlOverride) return S;
       S.t = t;
-      const p = log.smoothPosition(t);
+      const p = log.smoothPosition(t) ?? BENCH;
       Cartesian3.fromDegrees(p.lng, p.lat, Math.max(0, p.rel) + GROUND, Cesium.Ellipsoid.WGS84, S.pos);
       S.hpr.heading = CMath.toRadians(log.smooth('ATT', 'Yaw', t, true) || 0);
       S.hpr.pitch = CMath.toRadians(log.smooth('ATT', 'Pitch', t) || 0);
@@ -232,7 +241,8 @@ export default function Viewer3D({ log, camMode, tail = 'auto', active = true, d
       }
     };
     viewer.scene.preRender.addEventListener(onPre);
-    cam.setView({ destination: Cartesian3.fromDegrees(P.home.lng, P.home.lat, 400) });
+    const home = P ? P.home : BENCH;
+    cam.setView({ destination: Cartesian3.fromDegrees(home.lng, home.lat, P ? 400 : 40) });
     return () => {
       canvas.removeEventListener('wheel', onWheel);
       if (viewer.isDestroyed()) return;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { clock, useClock, fmtTime } from '../lib/clock.js';
 import { modeColor } from '../lib/modes.js';
 import { LEVEL_COLOR } from '../lib/alerts.js';
+import { getPref, setPref } from '../lib/prefs.js';
 
 const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10];
 const MARK_KINDS = { takeoff: 'Takeoff', landing: 'Landing', topspeed: 'Top Speed', topalt: 'Top Alt', stall: 'Stall', waypoint: 'WP' };
@@ -24,8 +25,8 @@ export default function Timeline({ log }) {
   const [view, setView] = useState([0, D]); // rentang waktu yang terlihat
   const [width, setWidth] = useState(1000);
   const [follow, setFollow] = useState(true);
-  // lock = kursor diam di tengah, pita timeline yang bergerak (bisa diaktif/nonaktifkan)
-  const [lock, setLock] = useState(() => { try { return localStorage.getItem('tl.lock') === '1'; } catch { return false; } });
+  // lock = kursor diam di tengah, pita timeline yang bergerak (disimpan di aerolog.tl.lock)
+  const [lock, setLock] = useState(() => getPref('tl.lock', false) === true);
   const lockRef = useRef(lock);
   lockRef.current = lock;
   const viewRef = useRef(view);
@@ -33,11 +34,17 @@ export default function Timeline({ log }) {
   const toggleLock = () => {
     const nv = !lock;
     setLock(nv);
-    try { localStorage.setItem('tl.lock', nv ? '1' : '0'); } catch { /* abaikan */ }
+    setPref('tl.lock', nv);
     if (nv) { const s = Math.min(span, 60, D); const t = clock.get().t; setView([t - s / 2, t + s / 2]); }
     else setView(clampView(v0, v1));
   };
-  useEffect(() => { setView([0, D]); }, [D]);
+  useEffect(() => {
+    if (lockRef.current) {
+      const s = Math.min(60, D);
+      const t = clock.get().t;
+      setView([t - s / 2, t + s / 2]);
+    } else setView([0, D]);
+  }, [D]);
   useEffect(() => {
     const ro = new ResizeObserver(() => track.current && setWidth(track.current.clientWidth));
     ro.observe(track.current);

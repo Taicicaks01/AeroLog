@@ -13,7 +13,7 @@ import unitResults from './unit.mjs';
 import { parseDataflash } from '../../src/lib/dfparser.js';
 import { FlightLog } from '../../src/lib/logmodel.js';
 import { buildAlerts } from '../../src/lib/alerts.js';
-import { detectSteps, stepMetrics } from '../../src/lib/analysis.js';
+import { detectSteps, stepMetrics, chattering } from '../../src/lib/analysis.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sections = [];
@@ -102,14 +102,24 @@ if (binPath) {
     for (const [ax, rf, yf] of [['Roll', 'DesRoll', 'Roll'], ['Pitch', 'DesPitch', 'Pitch']]) {
       const rS = L.series('ATT', rf); const yS = L.series('ATT', yf);
       if (!rS) continue;
+      // kanal RCOU untuk uji chattering (C1 = aileron, C2 = elevator bawaan ArduPlane)
+      const cS = L.series('RCOU', ax === 'Roll' ? 'C1' : 'C2');
       for (const s of detectSteps(rS, { minAmp: 5 })) {
-        for (const band of [0.02, 0.05]) {
-          const m = stepMetrics(rS, yS, s.tStep, s.tEnd, { band, pre: 0.3 });
+        // dua definisi lama (tanpa pita minimum, e_ss 20% akhir) + definisi BAB III (pita min 1°, e_ss 1 s)
+        for (const cfg of [{ band: 0.02 }, { band: 0.05 }, { band: 0.05, minBand: 1, essWin: 1 }]) {
+          const m = stepMetrics(rS, yS, s.tStep, s.tEnd, { ...cfg, pre: 0.3 });
           if (m.error) continue;
           const i0 = Math.max(0, rS.t.findIndex((x) => x >= s.tStep - 2)); const i1 = rS.t.findIndex((x) => x > s.tEnd + 1);
           const sl = (S) => ({ t: Array.from(S.t.subarray(i0, i1 < 0 ? undefined : i1)), v: Array.from(S.v.subarray(i0, i1 < 0 ? undefined : i1)) });
           const a = sl(rS), b = sl(yS);
-          windows.push({ axis: ax, tStep: s.tStep, tEnd: s.tEnd, band, pre: 0.3, rt: a.t, rv: a.v, yt: b.t, yv: b.v });
+          const w = { axis: ax, tStep: s.tStep, tEnd: s.tEnd, band: cfg.band, minBand: cfg.minBand ?? 0, essWin: cfg.essWin ?? 0, pre: 0.3, rt: a.t, rv: a.v, yt: b.t, yv: b.v };
+          if (cS) {
+            const j0 = Math.max(0, cS.t.findIndex((x) => x >= s.tStep - 1)); const j1 = cS.t.findIndex((x) => x > s.tEnd + 1);
+            w.ct = Array.from(cS.t.subarray(j0, j1 < 0 ? undefined : j1)); w.cv = Array.from(cS.v.subarray(j0, j1 < 0 ? undefined : j1));
+            m.chatter = chattering(cS, [s.tStep, s.tEnd]).sd;
+            if (!Number.isFinite(m.chatter)) m.chatter = null;
+          }
+          windows.push(w);
           mine.push(m);
         }
       }
@@ -118,15 +128,15 @@ if (binPath) {
     writeFileSync(inP, JSON.stringify({ windows }));
     execFileSync(py, [join(HERE, 'ref_metrics.py'), inP, outP], { stdio: 'ignore' });
     const np = JSON.parse(readFileSync(outP, 'utf8'));
-    const keys = ['riseTime', 'peakTime', 'overshoot', 'settlingTime', 'ess', 'iae', 'ise', 'itae', 'rmse'];
+    const keys = ['riseTime', 'peakTime', 'overshoot', 'settlingTime', 'ess', 'iae', 'ise', 'itae', 'rmse', 'chatter'];
     const mrows = [];
     windows.forEach((w, i) => {
       const diffs = keys.filter((k) => {
-        const a = mine[i][k], b = np[i][k];
+        const a = mine[i][k] ?? null, b = np[i][k] ?? null;
         if (a === null || b === null) return (a === null) !== (b === null);
         return Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(b));
       });
-      mrows.push({ name: `${w.axis} step t=${w.tStep.toFixed(2)} s, band ±${w.band * 100}%`, ok: diffs.length === 0, detail: diffs.length ? `beda: ${diffs.join(', ')}` : `Tr=${mine[i].riseTime?.toFixed(3)} Mp=${mine[i].overshoot.toFixed(2)}% Ts=${mine[i].settlingTime?.toFixed(3) ?? 'n/s'} ess=${mine[i].ess.toFixed(3)} IAE=${mine[i].iae.toFixed(3)}` });
+      mrows.push({ name: `${w.axis} step t=${w.tStep.toFixed(2)} s, band ±${w.band * 100}%${w.minBand ? `, pita min ${w.minBand}°, e_ss ${w.essWin} s` : ''}`, ok: diffs.length === 0, detail: diffs.length ? `beda: ${diffs.join(', ')}` : `Tr=${mine[i].riseTime?.toFixed(3)} Mp=${mine[i].overshoot.toFixed(2)}% Ts=${mine[i].settlingTime?.toFixed(3) ?? 'n/s'} ess=${mine[i].ess.toFixed(3)} IAE=${mine[i].iae.toFixed(3)}` });
     });
     section('5. Metrik step response vs implementasi numpy independen (data log nyata)', mrows);
   }

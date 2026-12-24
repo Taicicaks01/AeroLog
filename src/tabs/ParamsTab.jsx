@@ -1,10 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { saveFile, toCsv, csvFilter } from '../lib/save.js';
 
 export default function ParamsTab({ log, logs }) {
   const [q, setQ] = useState('');
   const [cmpId, setCmpId] = useState(logs.find((l) => l.id !== log.id)?.id ?? '');
   const [onlyDiff, setOnlyDiff] = useState(false);
+  useEffect(() => {
+    if (!cmpId || +cmpId === log.id || !logs.some((l) => l.id === +cmpId)) {
+      setCmpId(logs.find((l) => l.id !== log.id)?.id ?? '');
+    }
+  }, [log.id, logs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const other = logs.find((l) => l.id === +cmpId && l.id !== log.id);
   const names = [...new Set([...log.params.keys(), ...(other ? other.params.keys() : [])])].sort();
   const pv = (v) => (typeof v === 'number' ? +v.toPrecision(7) : v);

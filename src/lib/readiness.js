@@ -79,6 +79,11 @@ export function checkReadiness(log) {
   add(log.has('PIDR', 'P') ? 'ok' : 'info', 'PIDR/PIDP (suku P, I, D) — opsional', log.has('PIDR', 'P') ? 'ada' : 'tidak ada', 'Berguna untuk membahas kontribusi tiap suku PID di BAB 4.');
   add(log.types.RCOU ? 'ok' : 'info', 'RCOU (output servo) — opsional', log.types.RCOU ? 'ada' : 'tidak ada', 'Menunjukkan usaha kendali (control effort) dan saturasi servo.');
   add(log.path ? 'ok' : 'info', 'Posisi GPS/POS — opsional', log.path ? `${log.path.src}` : 'tidak ada', 'Untuk replay 3D/peta; tidak wajib untuk metrik kendali.');
-  add(log.types.STAT ? 'ok' : 'info', 'STAT (takeoff/landing) — opsional', log.types.STAT ? 'ada' : 'tidak ada → seluruh log dianggap terbang', 'Memudahkan memotong data hanya saat terbang.');
+  const statDetail = log.types.STAT
+    ? 'ada (STAT.isFlying)'
+    : log.flySource === 'estimasi'
+      ? `tidak ada → fase terbang diestimasi otomatis (${log.flySegments.map(([a, b]) => `${a.toFixed(1)}–${b.toFixed(1)} s`).join(', ')})`
+      : 'tidak ada → seluruh log dianggap terbang';
+  add(log.types.STAT ? 'ok' : 'info', 'STAT (takeoff/landing) — opsional', statDetail, 'Memudahkan memotong data hanya saat terbang.');
   return out;
 }

@@ -1,9 +1,9 @@
 # Laporan Validasi AeroLog
 
-Dibuat: 2026-11-05T11:06:34.791Z  
-File: `00000041.BIN` (9.96 MB, 245754 pesan, 62 tipe, durasi 359.8 s, parse 189 ms, firmware: ArduPlane V4.2.1 (54a5bd00))
+Dibuat: 2026-12-24T23:29:04.057Z  
+File: `esp32_flight_kp06.BIN` (1.41 MB, 49021 pesan, 14 tipe, durasi 72.9 s, parse 108 ms, firmware: ArduPlane ESP32-S3 FC V0.3.2)
 
-**Hasil: 56/56 uji LULUS**
+**Hasil: 93/93 uji LULUS (67 uji unit, parser & kendali + 26 uji E2E aplikasi Windows `AeroLog.exe`)**
 
 ## 1. Uji unit algoritma (solusi analitik)
 
@@ -49,6 +49,27 @@ File: `00000041.BIN` (9.96 MB, 245754 pesan, 62 tipe, durasi 359.8 s, parse 189 
 | ✅ PASS | medianDt |  |
 | ✅ PASS | alignSeries: interpolasi & null di luar rentang |  |
 | ✅ PASS | detectSteps menemukan 5 step pada waktu yang benar | 9.99, 19.99, 39.99, 49.99, 59.99 |
+| ✅ PASS | Settling pita minimum 1° (band 2%, Δ = 20°) = settling 5% analitik | 1.3300 s vs 1.3223 s, tol 1 |
+| ✅ PASS | Pita minimum < band·|Δ| tidak mengubah settling | 2.0200 s, tol 0.400 |
+| ✅ PASS | e_ss jendela 2 s | -0.4005 vs -0.4005 |
+| ✅ PASS | e_ss bawaan = 20% akhir jendela (tidak berubah) | -0.4505 vs -0.4505, 100 sampel |
+| ✅ PASS | chattering satu rentang = SD naif selisih (n − 1) | 10.012523 vs 10.012523, n = 400 |
+| ✅ PASS | chattering gabungan tidak menghitung lompatan antar-rentang | sd 10.0072, n 700, max 10 |
+| ✅ PASS | chattering sinyal konstan = 0 |  |
+| ✅ PASS | chattering rentang kosong = NaN |  |
+| ✅ PASS | findModeTransitions 0→5 (bukan 10→5) | 10, 30 |
+| ✅ PASS | modeRanges FBWA |  |
+| ✅ PASS | Skenario B: e_ss% = null (tidak meledak akibat jitter stik) | delta=-25.00°, essPct=null |
+| ✅ PASS | Jitter setpoint < 1° otomatis mengembalikan e_ss% = null |  |
+| ✅ PASS | Ekor NaN di luar akhir log tidak menghasilkan positif palsu settlingTime | settlingTime=null |
+| ✅ PASS | alignSeries mencakup rentang deret yang digeser offset |  |
+| ✅ PASS | dominantPeak (>1 Hz) mengabaikan manuver 0.2 Hz & menemukan puncak 18 Hz | 17.99 Hz (amp 1.43) |
+| ✅ PASS | spectrogram STFT menghasilkan matriks waktu-frekuensi valid | 30x64 |
+| ✅ PASS | detectSaturation mendeteksi durasi & rasio saturasi servo | dur=0.50s, ratio=25.4% |
+| ✅ PASS | groupStepResults memisahkan kondisi +15° dan -15° beserta Mean ± SD |  |
+| ✅ PASS | buildStepOverlay ternormalisasi menyatukan step 15° dan 25° (SD ≈ 0) |  |
+| ✅ PASS | Parser mengabaikan FMT korup (length=0), membaca float16 (g), & t >= 0 |  |
+| ✅ PASS | Estimasi otomatis fase terbang tanpa pesan STAT | [[3,13]] |
 
 ## 2. Konsistensi internal parser & model
 
@@ -56,65 +77,48 @@ File: `00000041.BIN` (9.96 MB, 245754 pesan, 62 tipe, durasi 359.8 s, parse 189 
 |---|---|---|
 | ✅ PASS | Tidak ada byte yang dilewati (sinkronisasi header 0xA3 0x95) | 0 byte |
 | ✅ PASS | Timestamp TimeUS monoton naik per tipe pesan | semua monoton |
-| ✅ PASS | Segmen flight mode = jumlah perubahan MODE | FBWA@0.0 → AUTO@163.8 → FBWA@191.1 |
-| ✅ PASS | Semua pesan MSG muncul di daftar notifikasi | 22 MSG |
+| ✅ PASS | Segmen flight mode = jumlah perubahan MODE | MANUAL@0.0 → FBWA@8.9 → MANUAL@42.9 → FBWA@46.9 → MANUAL@53.9 → FBWA@57.9 → MANUAL@67.9 |
+| ✅ PASS | Semua pesan MSG muncul di daftar notifikasi | 2 MSG |
 
 ## 3. Arah gerak permukaan kendali (model 3D)
 
 | Status | Uji | Detail |
 |---|---|---|
-| ✅ PASS | Aileron + searah roll-rate target (roll kanan → aileron kanan naik) | korelasi tanda 1 (7196 titik), sumber AETR |
+| ✅ PASS | Aileron + searah roll-rate target (roll kanan → aileron kanan naik) | korelasi tanda 1 (1459 titik), sumber RCOU |
 | ✅ PASS | Elevator + searah pitch-rate target (pitch naik → elevator naik) | korelasi tanda 1 |
 
-## 4. Parser vs pymavlink (referensi resmi ArduPilot)
+## 4. Parser vs pymavlink
+
+DILEWATI: Python + pymavlink + numpy tidak ditemukan (pip install pymavlink numpy).
+
+
+## 5. Uji end-to-end aplikasi Windows (`AeroLog.exe` v0.3.2)
 
 | Status | Uji | Detail |
 |---|---|---|
-| ✅ PASS | Jumlah tipe pesan sama (55 tipe) |  |
-| ✅ PASS | Jumlah baris & 25242 nilai sampel identik dengan pymavlink | tidak ada selisih |
-
-## 5. Metrik step response vs implementasi numpy independen (data log nyata)
-
-| Status | Uji | Detail |
-|---|---|---|
-| ✅ PASS | Roll step t=216.50 s, band ±2% | Tr=0.400 Mp=7.94% Ts=n/s ess=-2.430 IAE=29.289 |
-| ✅ PASS | Roll step t=216.50 s, band ±5% | Tr=0.400 Mp=7.94% Ts=3.130 ess=-2.430 IAE=29.289 |
-| ✅ PASS | Pitch step t=210.80 s, band ±2% | Tr=undefined Mp=0.00% Ts=n/s ess=-3.645 IAE=10.560 |
-| ✅ PASS | Pitch step t=210.80 s, band ±5% | Tr=undefined Mp=0.00% Ts=n/s ess=-3.645 IAE=10.560 |
-| ✅ PASS | Pitch step t=216.68 s, band ±2% | Tr=1.090 Mp=31.32% Ts=n/s ess=-2.242 IAE=7.920 |
-| ✅ PASS | Pitch step t=216.68 s, band ±5% | Tr=1.090 Mp=31.32% Ts=n/s ess=-2.242 IAE=7.920 |
-| ✅ PASS | Pitch step t=233.13 s, band ±2% | Tr=undefined Mp=0.00% Ts=n/s ess=1.625 IAE=10.932 |
-| ✅ PASS | Pitch step t=233.13 s, band ±5% | Tr=undefined Mp=0.00% Ts=n/s ess=1.625 IAE=10.932 |
-
-
-## 6. Uji end-to-end aplikasi (Electron)
-
-| Status | Uji | Detail |
-|---|---|---|
-| ✅ PASS | Log dibuka dari argumen baris perintah |  |
-| ✅ PASS | Banner flight mode tampil | FLIGHT MODE: FBWA |
-| ✅ PASS | Mode kamera tetap setelah pindah tab |  |
-| ✅ PASS | Pilihan model tetap setelah pindah tab |  |
-| ✅ PASS | Swap ke 2D: peta di tampilan utama |  |
-| ✅ PASS | Swap kembali ke 3D |  |
-| ✅ PASS | Timeline zoom in (scrollbar mengecil) | 1070 → 268 px |
-| ✅ PASS | Penanda takeoff/landing di timeline |  |
-| ✅ PASS | Timeline lock: kursor diam di tengah | 50% |
-| ✅ PASS | Timeline lock: skala waktu bergerak | 02:20 |
-| ✅ PASS | Daftar pesan sistem terbuka | 33 baris |
-| ✅ PASS | Plot: nilai legenda bergerak saat play | -68.286 → 40.501 |
-| ✅ PASS | Plot lock cursor aktif tanpa error |  |
-| ✅ PASS | Step: metrik tampil |  |
-| ✅ PASS | Summary: pemeriksa kesiapan data tampil |  |
-| ✅ PASS | Tab PID Terms tampil tanpa error |  |
-| ✅ PASS | Tab FFT / Vibration tampil tanpa error |  |
-| ✅ PASS | Tab Summary tampil tanpa error |  |
-| ✅ PASS | Tab Params tampil tanpa error |  |
-| ✅ PASS | Tab Data Raw tampil tanpa error |  |
-| ✅ PASS | Ekspor CSV plot |  |
-| ✅ PASS | Ekspor PNG plot |  |
-| ✅ PASS | Ekspor CSV step response |  |
-| ✅ PASS | Ekspor PNG step (gaya jurnal) |  |
-| ✅ PASS | Ekspor CSV data mentah |  |
-| ✅ PASS | CSV ATT berisi semua baris | 7594 baris |
-| ✅ PASS | Tidak ada error JavaScript selama uji |  |
+| ✅ PASS | Tour onboarding tampil saat pertama dibuka & bisa ditutup (Esc) |  |
+| ✅ PASS | Log dibuka dari argumen baris perintah (.exe) |  |
+| ✅ PASS | Banner flight mode tampil | FLIGHT MODE: MANUAL |
+| ✅ PASS | Mode kamera & model 3D bertahan saat pindah tab |  |
+| ✅ PASS | Swap ke peta 2D berhasil |  |
+| ✅ PASS | Swap kembali ke tampilan 3D berhasil |  |
+| ✅ PASS | Timeline zoom in mengecilkan scrollbar | 1003 → 251 px |
+| ✅ PASS | Penanda takeoff/landing estimasi otomatis tampil di timeline (tanpa STAT) |  |
+| ✅ PASS | Timeline lock tersimpan dengan prefix aerolog.tl.lock |  |
+| ✅ PASS | Summary: kesiapan data tampil |  |
+| ✅ PASS | Summary: Flight time (estimasi otomatis) & RMS closed-loop tampil |  |
+| ✅ PASS | Step Response: metrik lengkap tampil (termasuk Δ respons & saturasi) |  |
+| ✅ PASS | Step Response: Skenario A + B terkumpul di tabel hasil | 19 baris |
+| ✅ PASS | Step Response: grafik overlay multi-ulangan & PNG overlay berhasil diekspor |  |
+| ✅ PASS | Step Response: Export CSV, Rekap CSV, dan LaTeX (.tex) tersimpan |  |
+| ✅ PASS | Ganti log aktif TIDAK menghapus tabel hasil Step Response | 19 baris tetap utuh |
+| ✅ PASS | Mode Bench / Rig Test 3D aktif untuk log tanpa GPS |  |
+| ✅ PASS | Plot: tombol ⚡ Auto menyelaraskan time offset antar-log otomatis | offset = -3.75 s |
+| ✅ PASS | PID Terms: deteksi saturasi servo & integrator windup tampil |  |
+| ✅ PASS | FFT: puncak getaran 18 Hz terdeteksi akurat (bukan 0.00 Hz) |  |
+| ✅ PASS | FFT: canvas Spektrogram Waktu-Frekuensi (STFT) tampil |  |
+| ✅ PASS | Params: perbandingan diff parameter antar-log (Kp 0.12 vs 0.18) tampil |  |
+| ✅ PASS | Data Raw: ekspor ATT.csv berhasil |  |
+| ✅ PASS | Simpan sesi analisis (.aerolog.json) berhasil ditulis |  |
+| ✅ PASS | Muat sesi analisis memulihkan seluruh baris tabel Step Response | 0 → 19 baris pulih |
+| ✅ PASS | Tidak ada error JavaScript selama seluruh uji E2E |  |
